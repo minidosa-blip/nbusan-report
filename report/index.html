@@ -574,7 +574,7 @@ if (!REP) {
   root.className = isDept ? 'dept' : 'zone';
   app.className = 'wrap ' + (isDept ? 'dept' : 'zone');
   const head = `<div class="hero">${isDept ? ART_DEPT : ART_ZONE}<div><h1>${esc(REP.name)}</h1>
-      <p class="sub">${whoRole(REP.who) ? esc(whoRole(REP.who)) + ' · ' : ''}담임목사님께 드리는 주간 보고</p></div></div>`;
+      <p class="sub">${whoRole(REP.who) ? esc(whoRole(REP.who)) + ' · ' : ''}주간목양보고</p></div></div>`;
   const zoneBody = `
     ${members.length ? attendBlock('z', ZONE_TITLE, members, '') : zoneAbsentBlock([])}
     ${youth ? `<div class="card"><label class="t" for="youthWorship">${icon('⛪')}청년예배 출석 인원</label><p class="hint">청년예배에 나온 인원을 숫자로만 적어 주세요.</p><input type="number" id="youthWorship" min="0" inputmode="numeric" placeholder="예: 12"></div>` : ''}
