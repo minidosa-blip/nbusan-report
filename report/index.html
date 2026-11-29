@@ -9,6 +9,7 @@
 <title>북부산성결교회 보고</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<!-- v15 (형님 11/29): 청년 보고는 명단 한 줄에 [오전예배] [청년모임] 두 칸을 나란히 두고 한 번에 체크해서 한 번에 보낸다. 청년예배 숫자 칸은 없앤다(청년모임 체크 인원이 그 숫자). 임원별 링크: 서기(맡은 일=출석)는 출석 체크만, 회장(맡은 일=사역)은 청년모임 한 일·특이사항·건의사항만 보인다. 다른 구역·부서 화면은 그대로. 부제는 11/22 실화면대로 '주간목양보고'. -->
 <!-- v9 = v7 + 명단에 새 이름 넣기(형님 11/08 1안). v7 구역장·부장 앱 = v6 + 명단의 모든 이름에 [출석][결석]을 고르는 방식(구역·부서 같음) + 구역·부서·모아보기 한 가지 색 톤(따뜻한 무채색 바탕·흰 카드·강조색 하나). 부서는 색이 아니라 이름표로만 구분한다. 색은 :root 토큰에서만 정한다. 이 파일에는 슬래시-별표 주석을 쓰지 않는다(앱스 스크립트가 지워서 화면이 잘린다). -->
 <style>
   :root{color-scheme:light;--bg:#f6f2ee;--card:#ffffff;--ink:#2b221d;--soft:#5d5048;--line:#e5dcd4;--field:#fbf9f7;
@@ -63,6 +64,14 @@
   .needhint{grid-column:1/-1;margin:-2px 0 0;font-size:1rem;color:var(--accink)}
   .reason{display:none;width:100%;margin-top:8px;font:inherit;font-size:17px;padding:10px 12px;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--field);color:var(--ink)}
   .reason.show{display:block}
+  .y2{grid-template-columns:minmax(0,1fr)}
+  .y2 .nmb{all:unset;font-weight:700;cursor:pointer;min-width:0}
+  .y2 .nmb:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .two label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 8px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-weight:800;font-size:17px;color:var(--soft);cursor:pointer}
+  .two input{width:24px;height:24px;margin:0;accent-color:var(--acc);flex:none}
+  .two label.on{border-color:var(--acc);background:var(--accbg);color:var(--accink)}
+  .duty{background:var(--accbg);border-color:var(--acc)}
   .wrapr{display:flex;flex-direction:column}
   .cnt{font-size:1rem;color:var(--ink);font-weight:700;margin-top:10px}
   .extra{display:flex;flex-direction:column;gap:10px;margin-top:12px}
@@ -204,7 +213,22 @@ const FIELD = {progress:'🌱 진행사항',note:'💬 특이사항',suggest:'�
 // v11 (형님 11/09): 210구역은 청년 보고 — 진행사항 칸이 오후 청년모임, 출석 이름은 오전예배.
 const YOUTH_MEETING = '🌙 오후 청년모임 — 한 일·나눈 말씀';
 const progressLabel = r => r && r.youth ? YOUTH_MEETING : FIELD.progress;
-const youthCount = r => r && r.youth ? `<div class="field"><h4>⛪ 청년예배 출석 인원</h4><p>${r.youthWorship == null ? '<span style="color:var(--soft)">적지 않으셨습니다</span>' : r.youthWorship + '명'}</p></div>` : '';
+// v15 (형님 11/29): 청년모임 출석 — 새 보고는 이름 체크, 예전 보고는 숫자만(청년예배 출석 인원). 누가 어느 부분을 보냈는지도.
+const youthMeetingHtml = r => {
+  if (r.attendancePending) return `<div class="field"><h4>🌙 청년모임 출석</h4><p><span style="color:var(--soft)">출석 체크가 아직 들어오지 않았습니다</span></p></div>`;
+  const m = r.meeting;
+  if (!m) return `<div class="field"><h4>⛪ 청년예배 출석 인원</h4><p>${r.youthWorship == null ? '<span style="color:var(--soft)">적지 않으셨습니다</span>' : r.youthWorship + '명'}</p></div>`;
+  if (m.legacy) return `<div class="field"><h4>🌙 청년모임 출석</h4><p>${m.attendance.present == null ? '<span style="color:var(--soft)">적지 않으셨습니다</span>' : m.attendance.present + '명'} <span style="color:var(--soft)">(예전 보고라 이름 기록은 없습니다)</span></p></div>`;
+  return `<div class="field"><h4>🌙 청년모임 출석</h4><p>출석 ${m.attendance.present == null ? '—' : m.attendance.present}명 · 못 옴 ${m.absent.length}명${m.attendance.total == null ? '' : ` (명단 ${m.attendance.total}명)`}</p></div><div class="field"><h4>🧡 청년모임에 못 온 분</h4>${absentListHtml(m.absent, '모두 왔습니다')}</div>`;
+};
+const PART = { '출석': '출석 체크', '사역': '청년모임·특이사항' };
+const byHtml = r => {
+  const one = (label, b) => `${label}: ${b ? esc(whoRole(b.who) || b.who || '보고자') + (b.at ? ' (' + esc(b.at) + ')' : '') : '아직 안 보냄'}`;
+  if (r.attendanceBy || r.ministryBy) return `<div class="field"><h4>✍️ 보낸 분</h4><p>${one('출석 체크', r.attendanceBy)}\n${one('청년모임·특이사항', r.ministryBy)}</p></div>`;
+  if (r.part && PART[r.part]) return `<div class="field"><h4>✍️ 보낸 분</h4><p>${esc(whoRole(r.who) || r.who || '보고자')} · ${PART[r.part]}만 보낸 내용</p></div>`;
+  return '';
+};
+const youthCount = r => r && r.youth ? youthMeetingHtml(r) + byHtml(r) : '';
 
 function lastSunday() {
   const d = new Date(); d.setDate(d.getDate() - d.getDay());
@@ -275,6 +299,57 @@ function readAttend(id, names) {
            absent: names.map((n, i) => ({ n, i })).filter(o => c[o.i] === 'a')
                         .map(o => ({ name: o.n, reason: cleanReason(document.getElementById(`${id}_w${o.i}`).value) })),
            unset: names.map((_, i) => i).filter(i => !c[i]) };
+}
+// v15 (형님 11/29): 청년 명단 — 한 줄에 [오전예배] [청년모임] 두 칸. 체크 = 왔음, 비어 있음 = 못 옴. 한 번에 체크해서 한 번에 보낸다.
+// 이름을 누르면 못 온 이유 칸이 열린다(한 칸이라도 비어 있으면 저절로 열린다). 이유는 비워도 보낼 수 있다.
+const Y_TITLE = icon('👥') + '출석 체크 — 오전예배 · 청년모임';
+function youthBlock(names) {
+  if (!names.length) {
+    return `<div class="card" id="y_card"><p class="t">${Y_TITLE}</p><p class="hint">명단이 아직 없습니다. 숫자로 적어 주세요.</p>
+      <label class="t" for="y_n" style="font-size:1rem">⛪ 오전예배 출석 인원</label><input type="number" id="y_n" min="0" inputmode="numeric" placeholder="예: 15">
+      <label class="t" for="y_mn" style="font-size:1rem;margin-top:10px">🌙 청년모임 출석 인원</label><input type="number" id="y_mn" min="0" inputmode="numeric" placeholder="예: 12">
+      <textarea class="s" id="y_txt" aria-label="못 온 분과 이유" placeholder="못 온 분과 이유 (예: 홍길동 - 근무)" style="margin-top:10px"></textarea>${addMemberHtml('y')}</div>`;
+  }
+  const rows = names.map((n, i) => `<div class="att y2" id="y_r${i}"><button type="button" class="nmb" id="y_l${i}" data-yr="${i}" aria-controls="y_w${i}">${esc(n)}</button>
+      <div class="two" role="group" aria-labelledby="y_l${i}"><label id="y_lm${i}"><input type="checkbox" id="y_m${i}"><span>오전예배</span></label><label id="y_lg${i}"><input type="checkbox" id="y_g${i}"><span>청년모임</span></label></div>
+      <input class="reason" id="y_w${i}" aria-label="${esc(n)} 못 온 이유" placeholder="못 온 이유 (예: 근무, 병원)"></div>`).join('');
+  return `<div class="card" id="y_card"><p class="t">${Y_TITLE}</p><p class="hint">한 분씩 보시고 온 예배·모임에 체크해 주세요. 둘 다 왔으면 두 칸 모두, 못 왔으면 비워 두시면 됩니다. 이름을 누르면 못 온 이유를 적을 수 있습니다.</p>
+    <div class="mem">${rows}</div><div class="cnt" id="y_cnt" aria-live="polite"></div>${addMemberHtml('y')}</div>`;
+}
+function wireYouth(names) {
+  if (!names.length) return;
+  const touched = {};
+  const paint = i => {
+    const m = document.getElementById(`y_m${i}`).checked, g = document.getElementById(`y_g${i}`).checked, w = document.getElementById(`y_w${i}`);
+    document.getElementById(`y_lm${i}`).classList.toggle('on', m); document.getElementById(`y_lg${i}`).classList.toggle('on', g);
+    document.getElementById(`y_r${i}`).classList.toggle('is-p', m && g);
+    if (touched[i] && !(m && g)) w.classList.add('show');
+    if (m && g && !w.value.trim()) w.classList.remove('show');
+  };
+  const count = () => {
+    const m = names.filter((_, i) => document.getElementById(`y_m${i}`).checked).length, g = names.filter((_, i) => document.getElementById(`y_g${i}`).checked).length;
+    document.getElementById('y_cnt').textContent = `오전예배 ${m}명 · 청년모임 ${g}명 체크 / 명단 ${names.length}명`;
+  };
+  names.forEach((_, i) => {
+    ['m', 'g'].forEach(v => document.getElementById(`y_${v}${i}`).addEventListener('change', () => { touched[i] = true; paint(i); count(); }));
+    document.getElementById(`y_l${i}`).addEventListener('click', () => { const w = document.getElementById(`y_w${i}`); w.classList.add('show'); w.focus(); });
+    if (document.getElementById(`y_w${i}`).value.trim()) document.getElementById(`y_w${i}`).classList.add('show');
+  });
+  count();
+}
+function readYouth(names) {
+  if (!names.length) {
+    const t = document.getElementById('y_txt').value.trim();
+    return { present: document.getElementById('y_n').value, total: '', presentNames: [], absent: t ? [{ name: '(직접 기재)', reason: t }] : [],
+             meetingNames: [], meetingCount: document.getElementById('y_mn').value, meetingAbsent: [] };
+  }
+  const on = (v, i) => document.getElementById(`y_${v}${i}`).checked;
+  const why = i => cleanReason(document.getElementById(`y_w${i}`).value);
+  return { present: names.filter((_, i) => on('m', i)).length, total: names.length,
+           presentNames: names.filter((_, i) => on('m', i)),
+           absent: names.map((n, i) => ({ n, i })).filter(o => !on('m', o.i)).map(o => ({ name: o.n, reason: why(o.i) })),
+           meetingNames: names.filter((_, i) => on('g', i)),
+           meetingAbsent: names.map((n, i) => ({ n, i })).filter(o => !on('g', o.i)).map(o => ({ name: o.n, reason: why(o.i) })) };
 }
 function zoneAbsentBlock(names) {
   const rows = names.map((n, i) => `<div class="wrapr"><label class="row" id="za_r${i}"><input type="checkbox" id="za_c${i}"><span class="nm">${esc(n)}</span></label>
@@ -521,7 +596,9 @@ function reportBody(r) {
       ${r.noTeacher ? '' : `<div class="field"><h4>🧡 결석 (선생님)</h4>${absentListHtml(r.teacherAbsent, '없음')}</div>`}
       ${['event', 'plan', 'teacherState', 'teacherZoneNote', 'prayer', 'note', 'newcomer', 'suggest', 'next'].filter(k => k === 'teacherZoneNote' ? r.teacherZone : !(k === 'suggest' || k === 'next') || r[k]).map(k => fieldHtml(k === 'note' ? '💬 특이사항·건의사항' : FIELD[k], r[k])).join('')}${photosHtml(r.photos)}`;
   }
-  return `${r.attendance ? `<div class="field"><h4>👥 출석</h4><p>출석 ${r.attendance.present == null ? '—' : r.attendance.present}명 · 결석 ${r.absent.length}명${r.attendance.total == null ? '' : ` (명단 ${r.attendance.total}명)`}</p></div>` : ''}<div class="field"><h4>🧡 결석자</h4>${absentListHtml(r.absent, '모두 오셨습니다')}</div>${youthCount(r)}${fieldHtml(progressLabel(r), r.progress)}${fieldHtml(FIELD.note, r.note)}${fieldHtml(FIELD.suggest, r.suggest)}`;
+  const am = r.youth ? '오전예배 ' : '';   // v15
+  const absentPart = r.youth && (r.attendancePending || r.part === '사역') ? '' : `<div class="field"><h4>🧡 ${am}결석자</h4>${absentListHtml(r.absent, '모두 오셨습니다')}</div>`;
+  return `${r.attendance ? `<div class="field"><h4>${r.youth ? '⛪ 오전예배 출석' : '👥 출석'}</h4><p>출석 ${r.attendance.present == null ? '—' : r.attendance.present}명 · 결석 ${r.absent.length}명${r.attendance.total == null ? '' : ` (명단 ${r.attendance.total}명)`}</p></div>` : ''}${absentPart}${r.youth && r.part === '사역' ? byHtml(r) : youthCount(r)}${fieldHtml(progressLabel(r), r.progress)}${fieldHtml(FIELD.note, r.note)}${fieldHtml(FIELD.suggest, r.suggest)}`;
 }
 function renderHistory(d) {
   const box = document.getElementById('p-history-body');
@@ -549,7 +626,7 @@ if (!REP) {
   const youth = !!REP.youth;   // v11 (형님 11/09): 210구역 = 청년 보고 · v14: 청년부
   const ZONE_TITLE = icon('👥') + (youth ? '오전예배 출석' : '구역원 출석');
   // v13: 사진 하나 = { name, status: 'wait'(준비 중) | 'ok'(준비됨) | 'fail'(읽지 못함), data, type, url }
-  let photos = [], photoGen = 0, photoNote = '', sending = false, sendLabel = '보고 보내기';
+  let photos = [], photoGen = 0, photoNote = '', sending = false, sendLabel = '보고 보내기', zeroOk = '';
   const photosPending = () => photos.some(x => x.status === 'wait');
   const photosFailed = () => photos.filter(x => x.status === 'fail');
   function renderPhotos() {
@@ -577,12 +654,18 @@ if (!REP) {
       <p class="sub">${whoRole(REP.who) ? esc(whoRole(REP.who)) + ' · ' : ''}주간목양보고</p></div></div>`;
   const zoneBody = `
     ${members.length ? attendBlock('z', ZONE_TITLE, members, '') : zoneAbsentBlock([])}
-    ${youth ? `<div class="card"><label class="t" for="youthWorship">${icon('⛪')}청년예배 출석 인원</label><p class="hint">청년예배에 나온 인원을 숫자로만 적어 주세요.</p><input type="number" id="youthWorship" min="0" inputmode="numeric" placeholder="예: 12"></div>` : ''}
-    ${youth
-      ? textCard('progress', '🌙', '오후 청년모임 — 한 일·나눈 말씀', '오후 청년모임에서 한 일, 나눈 말씀, 함께한 일을 적어 주세요.', '예: 로마서 8장을 함께 읽고 한 주 감사 제목을 나눴습니다.', false)
-      : textCard('progress', '🌱', '진행사항', '이번 주 구역 모임에서 한 일, 나눈 말씀, 함께한 일을 적어 주세요.', '예: 주일 말씀을 함께 나누고 감사 제목을 나눴습니다.', false)}
+    ${textCard('progress', '🌱', '진행사항', '이번 주 구역 모임에서 한 일, 나눈 말씀, 함께한 일을 적어 주세요.', '예: 주일 말씀을 함께 나누고 감사 제목을 나눴습니다.', false)}
     ${textCard('note', '💬', '특이사항', '성도 사이 관계, 가정의 문제, 어려운 일, 기쁜 일 등 무엇이든', '', false)}
     ${textCard('suggest', '💡', '건의사항', '교회와 목사님께 드리고 싶은 말씀', '', true)}`;
+  // v15 (형님 11/29): 청년 보고 — 출석 체크(명단 한 줄에 두 칸) + 청년모임 한 일·특이사항·건의사항. 임원 링크는 맡은 부분만.
+  const duty = youth ? (REP.duty || '') : '';
+  const showAtt = duty !== '사역', showMin = duty !== '출석';
+  const dutyCard = duty ? `<div class="card duty"><p class="t">${icon('✍️')}${duty === '출석' ? '출석 체크 담당 링크' : '청년모임·특이사항 담당 링크'}</p><p class="hint" style="margin:0">${duty === '출석' ? '이 링크는 출석 체크만 보냅니다. 청년모임에서 한 일·특이사항·건의사항은 회장님 링크에서 보냅니다.' : '이 링크는 청년모임에서 한 일·특이사항·건의사항만 보냅니다. 출석 체크는 서기님 링크에서 보냅니다.'}</p></div>` : '';
+  const youthBody = `${dutyCard}
+    ${showAtt ? youthBlock(members) : ''}
+    ${showMin ? textCard('progress', '🌙', '오후 청년모임 — 한 일·나눈 말씀', '오후 청년예배·모임에서 한 일, 나눈 말씀, 함께한 일을 적어 주세요.', '예: 로마서 8장을 함께 읽고 한 주 감사 제목을 나눴습니다.', false) : ''}
+    ${showMin ? textCard('note', '💬', '특이사항', '청년들 사이 관계, 가정의 문제, 어려운 일, 기쁜 일 등 무엇이든', '', false) : ''}
+    ${showMin ? textCard('suggest', '💡', '건의사항', '교회와 목사님께 드리고 싶은 말씀', '', true) : ''}`;
   const deptBody = `
     ${attendBlock('m', icon('🧒') + (noTeacher ? '청년 출석' : '아이들 출석'), members, '명단이 아직 없습니다. 숫자로 적어 주세요.')}
     ${noTeacher ? '' : attendBlock('t', icon('🍎') + '교사 출석 (부서 교사구역)', teachers, '교사 명단이 아직 없습니다. 숫자로 적어 주세요.')}
@@ -598,7 +681,7 @@ if (!REP) {
     <section id="p-report" role="tabpanel" aria-labelledby="tab-report">
       <div class="draft" id="draft" role="status"><span>📝 쓰시던 내용을 다시 불러왔습니다.</span><br><button type="button" class="ghost" id="draft-clear">지우고 새로 쓰기</button></div>
       <div class="card"><label class="t" for="sunday">${icon('📅')}보고하는 주일</label><input type="date" id="sunday" value="${lastSunday()}"></div>
-      ${isDept ? deptBody : zoneBody}
+      ${isDept ? deptBody : youth ? youthBody : zoneBody}
       <button class="send" id="send">보고 보내기</button>
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
       <p class="tip">휴대폰 화면의 메뉴에서 <b>'홈 화면에 추가'</b>를 누르시면 앱처럼 아이콘으로 저장됩니다.</p>
@@ -637,12 +720,13 @@ if (!REP) {
       renderPhotos();
     });
   } else {
-    if (members.length) wireAttend('z', members); else wireZoneAbsent([]);
+    if (youth) { if (showAtt) wireYouth(members); }   // v15
+    else if (members.length) wireAttend('z', members); else wireZoneAbsent([]);
   }
   // v9: 명단에 새 이름 넣기 — 넣고 나면 그 출석 칸만 다시 그리고, 이미 고른 출석·결석과 적은 글은 그대로 둔다.
-  const TITLE = { z: ZONE_TITLE, m: icon('🧒') + (noTeacher ? '청년 출석' : '아이들 출석'), t: icon('🍎') + '교사 출석 (부서 교사구역)' };
+  const TITLE = { y: Y_TITLE, z: ZONE_TITLE, m: icon('🧒') + (noTeacher ? '청년 출석' : '아이들 출석'), t: icon('🍎') + '교사 출석 (부서 교사구역)' };
   const HINT_NONE = { m: '명단이 아직 없습니다. 숫자로 적어 주세요.', t: '교사 명단이 아직 없습니다. 숫자로 적어 주세요.' };
-  const NAMES = { z: members, m: members, t: teachers };
+  const NAMES = { y: members, z: members, m: members, t: teachers };
   app.addEventListener('click', e => {
     const open = e.target.closest('[data-addm-open]'), save = e.target.closest('[data-addm-save]'), cancel = e.target.closest('[data-addm-cancel]');
     if (open) { const id = open.dataset.addmOpen; document.getElementById(id + '_addbox').hidden = false; open.hidden = true; document.getElementById(id + '_addname').focus(); }
@@ -657,12 +741,12 @@ if (!REP) {
         .withSuccessHandler(r => {
           writeDraft();
           NAMES[id].push(name);
-          document.getElementById(id + '_card').outerHTML = attendBlock(id, TITLE[id], NAMES[id], HINT_NONE[id] || '');
-          wireAttend(id, NAMES[id]);
+          if (id === 'y') { document.getElementById('y_card').outerHTML = youthBlock(NAMES.y); wireYouth(NAMES.y); }   // v15
+          else { document.getElementById(id + '_card').outerHTML = attendBlock(id, TITLE[id], NAMES[id], HINT_NONE[id] || ''); wireAttend(id, NAMES[id]); }
           restoreDraft();
           document.querySelector(`[data-addm-open="${id}"]`).insertAdjacentHTML('beforebegin', `<p class="addmsg" role="status">✔ ${esc(r)} 위 명단 맨 아래에서 출석·결석을 골라 주세요.</p>`);
           const n = NAMES[id].length - 1, last = document.getElementById(`${id}_r${n}`);
-          if (last) { last.scrollIntoView({ block: 'center' }); document.getElementById(`${id}_p${n}`).focus({ preventScroll: true }); }
+          if (last) { last.scrollIntoView({ block: 'center' }); document.getElementById(id === 'y' ? `y_m${n}` : `${id}_p${n}`).focus({ preventScroll: true }); }
         })
         .withFailureHandler(err => { save.disabled = false; note.textContent = (err && err.message) || '넣지 못했습니다. 잠시 후 다시 눌러 주세요.'; })
         .addMember({ k: REP.k, name, role: id === 't' ? '교사' : '' });
@@ -689,7 +773,7 @@ if (!REP) {
   document.getElementById('send').addEventListener('click', () => {
     const btn = document.getElementById('send'), msg = document.getElementById('msg');
     // v7: 명단의 이름은 모두 출석/결석을 골라야 보낼 수 있다. 고르지 않은 분을 알려 드리고 첫 분에게로 옮겨 간다.
-    const blocks = isDept ? (noTeacher ? [['m', members]] : [['m', members], ['t', teachers]]) : (members.length ? [['z', members]] : []);
+    const blocks = isDept ? (noTeacher ? [['m', members]] : [['m', members], ['t', teachers]]) : (members.length && !youth ? [['z', members]] : []);   // v15: 청년은 체크 칸이라 '고르지 않은 분'이 없다
     const unset = [];
     blocks.forEach(([id, names]) => { if (names.length) readAttend(id, names).unset.forEach(i => unset.push({ id, i, name: names[i] })); });
     if (unset.length) {
@@ -711,6 +795,13 @@ if (!REP) {
       document.getElementById('thumbs').scrollIntoView({ block: 'center' });
       return;
     }
+    // v15: 청년 명단에 아무도 체크하지 않았으면 보내지 않는다. 한쪽만 비었으면(예: 그 주 청년모임이 없었음) 한 번 더 눌러야 보낸다.
+    if (youth && showAtt && members.length) {
+      const y = readYouth(members);
+      if (!y.presentNames.length && !y.meetingNames.length) { msg.className = 'msg err'; msg.textContent = '아직 아무도 체크하지 않으셨습니다. 온 분의 [오전예배]·[청년모임] 칸을 체크해 주세요.'; document.getElementById('y_card').scrollIntoView({ block: 'start' }); zeroOk = ''; return; }
+      const empty = !y.presentNames.length ? '오전예배' : !y.meetingNames.length ? '청년모임' : '';
+      if (empty && zeroOk !== empty) { zeroOk = empty; msg.className = 'msg err'; msg.textContent = `${empty}에 체크한 분이 없습니다. 이번 주 ${empty}이 없었으면 [보고 보내기]를 한 번 더 눌러 주세요.`; return; }
+    }
     let p;
     if (isDept) {
       const m = readAttend('m', members), t = noTeacher ? { present: '', total: '', absent: [] } : readAttend('t', teachers);
@@ -719,9 +810,13 @@ if (!REP) {
         prayer: val('prayer'), note: val('note'), newcomer: val('newcomer'), next: val('next'),
         event: val('event'), plan: val('plan'), teacherState: val('teacherState'), suggest: val('suggest'), teacherZoneNote: val('teacherZoneNote'),
         photos: photos.filter(x => x.status === 'ok').map(x => ({ name: x.name, type: x.type, data: x.data })) };
-    } else {
+    } else if (!youth) {   // v15: 청년 보고는 아래에서 따로 싣는다
       const z = members.length ? readAttend('z', members) : { absent: readZoneAbsent([]), present: '', total: '', presentNames: [] };
       p = { k: REP.k, sunday: val('sunday'), absent: z.absent, present: z.present, total: z.total, presentNames: z.presentNames, progress: val('progress'), note: val('note'), suggest: val('suggest'), youthWorship: val('youthWorship') };
+    }
+    if (youth) {   // v15: 청년 보고 — 출석 체크(두 칸)는 맡은 부분일 때만 싣는다. 서버도 맡은 일대로 다시 거른다.
+      const y = showAtt ? readYouth(members) : { present: '', total: '', presentNames: [], absent: [], meetingNames: [], meetingAbsent: [] };
+      p = Object.assign({ k: REP.k, sunday: val('sunday'), progress: val('progress'), note: val('note'), suggest: val('suggest') }, y);
     }
     sending = true;
     btn.disabled = true; btn.textContent = isDept && photos.length ? '사진과 함께 보내는 중…' : '보내는 중…'; msg.className = 'msg';
