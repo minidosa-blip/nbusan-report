@@ -173,9 +173,12 @@ function zoneCard(r) {
       <p class="nums"><span>교사 출석 <b>${n(a.present)}</b> / ${n(a.total)}명</span><span>결석 <b>${r.absent.length}</b>명</span></p>
       <div class="fields">${absent}${field('교사구역 나눔·기도제목', r.note, blanks)}</div>${blankLine(blanks)}</article>`;
   }
-  const body = absent + (r.youth ? meetAbsent(r) : '') + field(r.youth ? YOUTH_MEETING : '진행사항', r.progress, blanks) + field('특이사항', r.note, blanks) + field('건의사항', r.suggest, blanks);
+  const adult = r.kind === '구역' && !r.youth && !r.derived && !['207구역','208구역','209구역'].includes(r.name);
+  const zm = r.zoneMeeting;
+  const zoneMeeting = adult ? (zm ? `<div class="field"><h4>구역모임 결석 ${zm.absent.length}명</h4>${zm.absent.length ? `<ul class="list">${zm.absent.map(p => `<li>${esc(p.name)}</li>`).join('')}</ul>` : '<p>모두 출석</p>'}</div>${(r.zoneNotes || []).length ? `<div class="field"><h4>구역원 비고</h4><ul class="list">${absentLines(r.zoneNotes)}</ul></div>` : ''}` : '<p class="hint">예전 보고 · 구역모임 기록 없음</p>') : '';
+  const body = absent + zoneMeeting + (r.youth ? meetAbsent(r) : '') + field(r.youth ? YOUTH_MEETING : '진행사항', r.progress, blanks) + field('특이사항', r.note, blanks) + field('건의사항', r.suggest, blanks);
   const youth = r.youth ? meetNums(r) : '';   // v22
-  const att = r.attendance ? `<p class="nums"><span>${r.youth ? '오전예배 ' : ''}출석 <b>${n(r.attendance.present)}</b>명</span><span>결석 <b>${r.absent.length}</b>명</span>${r.attendance.total == null ? '' : `<span class="soft">명단 ${r.attendance.total}명</span>`}${youth}</p>` : (youth ? `<p class="nums">${youth}</p>` : '');
+  const att = r.attendance ? `<p class="nums"><span>${r.youth ? '오전예배 ' : adult ? '주일예배 ' : ''}출석 <b>${n(r.attendance.present)}</b>명</span><span>결석 <b>${r.absent.length}</b>명</span>${r.attendance.total == null ? '' : `<span class="soft">명단 ${r.attendance.total}명</span>`}${youth}${zm ? `<span>구역모임 출석 <b>${n(zm.attendance.present)}</b>명</span>` : ''}</p>` : (youth ? `<p class="nums">${youth}</p>` : '');
   return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}</h3><span class="head-right">${stateTag(true)}</span></div>${att}${r.youth ? byLine(r) : ''}<div class="fields">${body}</div>${blankLine(blanks)}</article>`;
 }
 // v11: 청년부 자리 — 210구역 보고의 오전예배 출석·청년예배 인원·오후 청년모임. 자세한 내용은 210구역 카드에.
@@ -272,6 +275,7 @@ function render(data) {
     <p class="hint">같은 구역·부서, 같은 역할에서 이 주일까지 이어진 결석입니다. 보고가 빠진 주가 있으면 이어서 세지 않습니다. 이름 없이 직접 적은 기록은 빼고 셉니다.</p></section>`;
 
   const zoneSec = `<section class="section" id="zones-section"><div class="section-head"><h2>구역 보고</h2><span class="count">보고서 ${s.zone.completed} / ${s.zone.expected}</span></div>
+    ${(s.zoneDistricts || []).length ? `<article class="card" id="zone-districts"><h3>교구별 구역 출석</h3>${s.zoneDistricts.map(d => `<p class="nums"><strong>${esc(d.name)}</strong><span>주일예배 <b>${d.worshipRecorded ? nn(d.worship) + '명' : '기록 없음'}</b> · ${d.worshipRecorded}/${d.reported}구역</span><span>구역모임 <b>${d.meetingRecorded ? nn(d.meeting) + '명' : '기록 없음'}</b> · ${d.meetingRecorded}/${d.reported}구역</span></p>`).join('')}</article>` : ''}
     ${zoneUnits.length ? `<div class="grid">${zoneUnits.map(u => byId[u.id] ? zoneCard(byId[u.id]) : missingCard(u)).join('')}</div>` : '<p class="card hint">등록된 구역이 없습니다.</p>'}</section>`;
 
   const d = s.dept;
