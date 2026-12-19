@@ -33,7 +33,7 @@ h1{font-size:clamp(1.55rem,5vw,2.1rem);letter-spacing:-.03em;line-height:1.3;mar
 .field .list li,.absent-unit .list li{padding:3px 0;border-top:0}.absent-unit{padding:10px 0;border-top:1px solid var(--line)}.absent-unit:first-of-type{border-top:0}.absent-unit h3{font-size:1.05rem;margin-bottom:2px}
 .section{margin-top:30px}.section-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}.section-head h2{margin:0}.count{font-weight:700;color:var(--soft)}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.grid>.card{margin:0}
-.unit{scroll-margin-top:16px}.unit-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.unit{scroll-margin-top:16px}.unit h3 .leader{font-size:.82em;font-weight:700;color:var(--soft);white-space:nowrap}.unit-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .state{font-size:1rem;font-weight:700;color:var(--soft)}.kind{display:inline-block;font-size:1rem;font-weight:700;border-radius:8px;padding:0 8px;margin-right:8px;background:var(--accbg);color:var(--accink)}.head-right{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.state.done{color:var(--ink)}.state.todo{color:var(--accink)}.hint.from{margin:0 0 8px}
 .st-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:6px 0 4px}.st-chips .chip{justify-content:center;text-align:center;white-space:nowrap;padding:6px 4px;min-width:0;font-size:.95rem}
 .chip.done{border-color:var(--okline);color:var(--ok);background:var(--okbg)}.chip.todo{border-color:var(--acc);color:var(--accink);background:var(--accbg)}.st-chips .chip{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 0}.chip .ck{justify-self:center;font-weight:900;font-size:1.25em;line-height:1}.chip .nm{text-align:center}
@@ -89,6 +89,9 @@ const YOUTH_MEETING = '오후 청년모임 — 한 일·나눈 말씀';
 // v13 (형님 11/09 12:2x): 카드 머리에는 상태 한 낱말만 — '제출' 또는 '미제출'. 구역/교육부서 이름표는 붙이지 않는다.
 const stateTag = done => `<span class="state ${done ? 'done' : 'todo'}">${done ? '제출' : '미제출'}</span>`;
 // v15 (형님 11/09): 다른 보고로 채우는 교육부서 자리는 '청년부 (210구역)'처럼 출처를 괄호로 — 카드 제목과 출석 막대에 같이 쓴다.
+// v25 (형님 TG 964): 구역 카드 제목 옆에 맡은 구역장 — 보고자 시트 4번째 칸. 티켓 꼴 '구역장 OOO'('홍길동 권사 (구역장)' → '구역장 홍길동'), 괄호가 없으면 적힌 그대로, 빈칸이면 붙이지 않는다.
+const leaderText = w => { const s = String(w || '').trim(); const m = s.match(/^(\S+).*\((.+)\)$/); return m ? m[2] + ' ' + m[1] : s; };
+const leaderOf = x => { if (!x || x.kind === '부서') return ''; const u = current.units.find(v => v.id === x.id); const t = leaderText(u && u.leader); return t ? `<span class="leader"> · ${esc(t)}</span>` : ''; };
 const slotName = u => (u.derived || u.derivedFrom) && u.kind === '부서' && u.from ? `${u.name} (${u.from})` : u.name;
 const fromLine = r => `<p class="hint from">${esc(r.from)} 보고에서 채웠습니다.</p>`;
 const anchor = unit => 'u-' + current.units.findIndex(u => u.id === unit.id);
@@ -166,14 +169,14 @@ function zoneCard(r) {
     // v20: 210구역 — 청년부 보고로 채운 자리. 자세한 내용은 청년부 카드에.
     const a = r.attendance || {};
     const src = current.units.find(u => u.kind === '부서' && u.name === r.from);
-    return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}</h3><span class="head-right">${stateTag(true)}</span></div>${fromLine(r)}
+    return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}${leaderOf(r)}</h3><span class="head-right">${stateTag(true)}</span></div>${fromLine(r)}
       <p class="nums">${r.attendancePending ? '' : `<span>오전예배 출석 <b>${n(a.present)}</b>명</span><span>결석 <b>${r.absent.length}</b>명</span>${a.total == null ? '' : `<span class="soft">명단 ${a.total}명</span>`}`}${r.meeting || r.attendancePending ? meetNums(r) : ''}</p>
       ${src ? `<p class="hint">청년모임 결석·한 일·특이사항은 <a href="#${anchor(src)}">${esc(r.from)} 카드</a>에 있습니다.</p>` : ''}</article>`;
   }
   if (r.derived) {
     // v11: 교사구역 — 짝 교육부서 보고의 교사 출석·교사 결석·교사구역 나눔
     const a = r.attendance || {};
-    return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}</h3><span class="head-right">${stateTag(true)}</span></div>${fromLine(r)}
+    return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}${leaderOf(r)}</h3><span class="head-right">${stateTag(true)}</span></div>${fromLine(r)}
       <p class="nums"><span>교사 출석 <b>${n(a.present)}</b> / ${n(a.total)}명</span><span>결석 <b>${r.absent.length}</b>명</span></p>
       <div class="fields">${absent}${field('교사구역 나눔·기도제목', r.note, blanks)}</div>${blankLine(blanks)}</article>`;
   }
@@ -183,7 +186,7 @@ function zoneCard(r) {
   const body = absent + zoneMeeting + (r.youth ? meetAbsent(r) : '') + field(r.youth ? YOUTH_MEETING : '진행사항', r.progress, blanks) + field('특이사항', r.note, blanks) + field('건의사항', r.suggest, blanks);
   const youth = r.youth ? meetNums(r) : '';   // v22
   const att = r.attendance ? `<p class="nums"><span>${r.youth ? '오전예배 ' : adult ? '주일예배 ' : ''}출석 <b>${n(r.attendance.present)}</b>명</span><span>결석 <b>${r.absent.length}</b>명</span>${r.attendance.total == null ? '' : `<span class="soft">명단 ${r.attendance.total}명</span>`}${youth}${zm ? `<span>구역모임 출석 <b>${n(zm.attendance.present)}</b>명</span>` : ''}</p>` : (youth ? `<p class="nums">${youth}</p>` : '');
-  return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}</h3><span class="head-right">${stateTag(true)}</span></div>${att}${r.youth ? byLine(r) : ''}<div class="fields">${body}</div>${blankLine(blanks)}</article>`;
+  return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}${leaderOf(r)}</h3><span class="head-right">${stateTag(true)}</span></div>${att}${r.youth ? byLine(r) : ''}<div class="fields">${body}</div>${blankLine(blanks)}</article>`;
 }
 // v11: 청년부 자리 — 210구역 보고의 오전예배 출석·청년예배 인원·오후 청년모임. 자세한 내용은 210구역 카드에.
 function youthDeptCard(r) {
@@ -216,8 +219,8 @@ function deptCard(r) {
   return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}</h3><span class="head-right">${stateTag(true)}</span></div>${nums}<div class="fields">${body}</div>${blankLine(blanks)}${photos?`<div class="photos">${photos}</div><p class="hint">사진을 누르면 크게 보이고, 옆으로 밀어 다음 사진을 볼 수 있습니다.</p>`:''}</article>`;
 }
 const missingCard = u => u.derivedFrom
-  ? `<article class="card unit" id="${anchor(u)}"><div class="unit-head"><h3>${esc(slotName(u))}</h3><span class="head-right">${stateTag(false)}</span></div><p class="hint">따로 보고하지 않는 자리입니다. ${esc(u.from)} 보고가 들어오면 채워집니다.</p></article>`
-  : `<article class="card unit missing" id="${anchor(u)}"><div class="unit-head"><h3>${esc(u.name)}</h3><span class="head-right">${stateTag(false)}</span></div></article>`;
+  ? `<article class="card unit" id="${anchor(u)}"><div class="unit-head"><h3>${esc(slotName(u))}${leaderOf(u)}</h3><span class="head-right">${stateTag(false)}</span></div><p class="hint">따로 보고하지 않는 자리입니다. ${esc(u.from)} 보고가 들어오면 채워집니다.</p></article>`
+  : `<article class="card unit missing" id="${anchor(u)}"><div class="unit-head"><h3>${esc(u.name)}${leaderOf(u)}</h3><span class="head-right">${stateTag(false)}</span></div></article>`;
 
 // v19 (형님 TG 277465150 · 277465910): 부목사 보고 — 서버는 열람자 시트 4번째 칸이 있는 분에게만 data.pastors를 보낸다
 // (형님 = 두 분 모두, 부목사 = 본인 것만, 빈칸 = 이 칸이 아예 없음 → 화면도 v23 그대로).
