@@ -9,6 +9,7 @@
 <title>북부산성결교회 보고</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<!-- v19 (형님 TG 277465150 · 277465910): 보고자 시트 종류=부목사 링크는 부목사 보고 화면(심방 보고 · 사역 보고 · 지난 보고)을 연다. 심방은 아무 때나 한 건씩, 사역은 주일마다 맡은 부서(보고자 시트 맡은 일 칸으로 미리 채움). 다른 구역·부서 화면은 v18 그대로. -->
 <!-- v15 (형님 11/29): 청년 보고는 명단 한 줄에 [오전예배] [청년모임] 두 칸을 나란히 두고 한 번에 체크해서 한 번에 보낸다. 청년예배 숫자 칸은 없앤다(청년모임 체크 인원이 그 숫자). 임원별 링크: 서기(맡은 일=출석)는 출석 체크만, 회장(맡은 일=사역)은 청년모임 한 일·특이사항·건의사항만 보인다. 다른 구역·부서 화면은 그대로. 부제는 11/22 실화면대로 '주간목양보고'. -->
 <!-- v9 = v7 + 명단에 새 이름 넣기(형님 11/08 1안). v7 구역장·부장 앱 = v6 + 명단의 모든 이름에 [출석][결석]을 고르는 방식(구역·부서 같음) + 구역·부서·모아보기 한 가지 색 톤(따뜻한 무채색 바탕·흰 카드·강조색 하나). 부서는 색이 아니라 이름표로만 구분한다. 색은 :root 토큰에서만 정한다. 이 파일에는 슬래시-별표 주석을 쓰지 않는다(앱스 스크립트가 지워서 화면이 잘린다). -->
 <style>
@@ -171,6 +172,24 @@
   .addbox .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
   .addbox .btns .ghost{margin-top:0}
   .addmsg{margin:8px 0 0;font-size:1rem;font-weight:700;color:var(--accink)}
+  .pastor .two2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{position:relative;display:inline-block}
+  .chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .chip span{display:inline-flex;align-items:center;min-height:48px;padding:0 16px;border:1.5px solid var(--line);border-radius:999px;background:var(--field);font-weight:700;font-size:17px;color:var(--soft)}
+  .chip input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+  .chip input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
+  .etc{margin-top:10px}
+  .res{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .res .ghost{text-align:left;width:100%}
+  .res small,.pchip small{font-weight:600;color:var(--soft);font-size:.9rem}
+  .pchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .pchip{display:inline-flex;align-items:center;gap:6px;padding:2px 2px 2px 14px;border-radius:999px;background:var(--accbg);color:var(--accink);font-weight:700;border:1.5px solid var(--acc)}
+  .pchip button{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font:inherit;font-size:18px;cursor:pointer;border-radius:50%}
+  .sub2{display:block;font-weight:700;color:var(--soft);margin:12px 0 6px}
+  .sub2:first-of-type{margin-top:4px}
+  h2.sect{margin:8px 4px 12px}h2.sect small{color:var(--soft);font-weight:600;font-size:1rem}
 </style>
 </head>
 <body>
@@ -199,6 +218,21 @@ const google = { script: { run: NBAPI.runner({
     const body = Object.assign({}, p, { photoIds: ids });
     delete body.photos;
     return NBAPI.post('report', 'submit', body);
+  },
+  // v19: 부목사 보고. 심방 사진은 교육부서와 같은 방식(한 장씩 올리고 번호 확인 → 보고에는 번호만). 쓰기는 한 번만 보낸다(api.js 규칙).
+  getPastorHistory: k => NBAPI.get('report', 'pastorHistory', { k }),
+  submitPastorReport: async p => {
+    const photos = p.photos || [], ids = [];
+    for (let i = 0; i < photos.length; i++) {
+      const m = document.getElementById('v_msg');
+      if (m) { m.className = 'msg ok'; m.textContent = '사진 ' + (i + 1) + '/' + photos.length + ' 올리는 중…'; }
+      const r = await NBAPI.post('report', 'photo', { k: p.k, sunday: p.date || p.sunday, i: i + 1, name: photos[i].name, type: photos[i].type, data: photos[i].data });
+      if (!r || typeof r.id !== 'string' || !/^[A-Za-z0-9_-]{10,}$/.test(r.id) || ids.indexOf(r.id) >= 0) throw new Error((i + 1) + '번째 사진을 올리지 못했습니다. [심방보고 보내기]를 다시 눌러 주세요. 쓰신 글은 그대로 있습니다.');
+      ids.push(r.id);
+    }
+    const body = Object.assign({}, p, { photoIds: ids });
+    delete body.photos;
+    return NBAPI.post('report', 'pastorSubmit', body);
   }
 }) } };
 const root = document.getElementById('root');
@@ -631,10 +665,253 @@ function renderHistory(d) {
     }).join('');
 }
 
+// ───────────── v19: 부목사 보고 (형님 TG 277465150 · 277465910) — 심방보고(아무 때나) · 사역보고(주일마다) · 지난 보고 ─────────────
+// 이 화면은 보고자 시트 종류=부목사 링크에서만 열린다. 다른 구역·부서 화면은 아래 '시작'의 예전 길을 그대로 탄다.
+const P_PLACES = ['가정', '병원', '직장', '전화', '기타'], P_KINDS = ['정기', '병원', '이사', '새가족', '위로', '기타'];
+function todayStr() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dayText(s) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return String(s || ''); const d = new Date(+m[1], +m[2] - 1, +m[3]); return (+m[2]) + '월 ' + (+m[3]) + '일(' + '일월화수목금토'[d.getDay()] + ')'; }
+function pChips(name, list, label) {
+  return `<div class="chips" role="radiogroup" aria-label="${label}">${list.map((v, i) => `<label class="chip"><input type="radio" name="${name}" id="${name}_${i}" value="${v}"><span>${v}</span></label>`).join('')}</div>`;
+}
+function visitHtml(v, withPastor) {
+  const ppl = (v.people || []).map(x => `${esc(x.name)}${x.unit ? ` <small>${esc(x.unit)}</small>` : ' <small>명단 밖</small>'}`).join(', ');
+  return `<div class="field"><h4>🙋 심방한 분</h4><p>${ppl || '—'}</p></div>
+    <div class="field"><h4>🏠 장소 · 🏷️ 종류</h4><p>${esc(v.place)}${v.placeEtc ? ' (' + esc(v.placeEtc) + ')' : ''} · ${esc(v.kind)}${v.kindEtc ? ' (' + esc(v.kindEtc) + ')' : ''}</p></div>
+    ${fieldHtml('📖 심방 내용', v.content)}${v.prayer ? fieldHtml('🙏 기도제목', v.prayer) : ''}
+    ${v.nextContact || v.followNote ? fieldHtml('📌 다음 연락', [v.nextContact ? dayText(v.nextContact) : '', v.followNote].filter(Boolean).join(' · ')) : ''}
+    ${photosHtml(v.photos)}${withPastor ? `<p class="hint" style="margin:8px 0 0">${esc(v.pastor)}</p>` : ''}`;
+}
+function ministryHtml(m) {
+  return `<div class="field"><h4>🏫 부서</h4><p>${esc(m.dept)}</p></div>${fieldHtml('✅ 이번 주 한 일', m.done)}
+    <div class="field"><h4>📊 부서 상황</h4><p>${[['출석', m.attendance], ['분위기', m.mood], ['문제·어려움', m.issues]].filter(x => x[1]).map(x => '<b>' + x[0] + '</b> ' + esc(x[1])).join('\n') || '<span style="color:var(--soft)">적지 않으셨습니다</span>'}</p></div>
+    ${fieldHtml('🗓️ 다음 주 계획', m.plan)}${m.request || m.needsApproval ? fieldHtml((m.needsApproval ? '🖊️ 결재 필요 · ' : '💡 ') + '건의·결재', m.request) : ''}`;
+}
+function startPastor() {
+  root.className = 'zone'; app.className = 'wrap zone pastor';
+  const people = Array.isArray(REP.people) ? REP.people : [];
+  const S = { picked: [], photos: [], gen: 0, sendingV: false, sendingM: false, hist: false, mLabel: '사역보고 보내기' };
+  const DK = f => 'pastor-draft-v19:' + REP.k + ':' + f;
+  const head = `<div class="hero">${ART_DEPT}<div><h1>${esc(REP.name)}</h1><p class="sub">${REP.dept ? esc(REP.dept) + ' 담당 · ' : ''}부목사 보고</p></div></div>`;
+  const visitPanel = `
+    <div class="draft" id="v_draft" role="status"><span>📝 쓰시던 심방보고를 다시 불러왔습니다.</span><br><button type="button" class="ghost" id="v_draft_clear">지우고 새로 쓰기</button></div>
+    <div class="card"><p class="t">${icon('📅')}심방한 날</p><div class="two2"><label class="sr" for="v_date">날짜</label><input type="date" id="v_date" value="${todayStr()}"><label class="sr" for="v_time">시각(선택)</label><input type="time" id="v_time"></div><p class="hint" style="margin:8px 0 0">시각은 적지 않으셔도 됩니다.</p></div>
+    <div class="card"><label class="t" for="v_q">${icon('🙋')}심방한 분</label><p class="hint">이름을 적으면 교회 명단에서 찾아 드립니다. 여러 분을 넣을 수 있습니다. 명단에 없는 분도 넣을 수 있습니다.</p>
+      <input type="text" id="v_q" autocomplete="off" placeholder="이름 검색" aria-describedby="v_picked_note"><div class="res" id="v_res"></div>
+      <div class="pchips" id="v_picked" aria-live="polite"></div><p class="hint" id="v_picked_note" style="margin:8px 0 0"></p></div>
+    <div class="card"><p class="t">${icon('🏠')}장소</p>${pChips('v_place', P_PLACES, '장소')}<input type="text" id="v_placeEtc" class="etc" placeholder="어디에서 하셨는지 (예: 카페)" hidden aria-label="장소 직접 적기"></div>
+    <div class="card"><p class="t">${icon('🏷️')}심방 종류</p>${pChips('v_kind', P_KINDS, '심방 종류')}<input type="text" id="v_kindEtc" class="etc" placeholder="어떤 심방인지 (예: 생일)" hidden aria-label="심방 종류 직접 적기"></div>
+    ${textCard('v_content', '📖', '심방 내용', '나눈 말씀, 가정의 형편, 함께 기도한 일', '', false)}
+    ${textCard('v_prayer', '🙏', '기도제목', '', '함께 기도할 제목', true)}
+    <div class="card"><label class="t" for="v_next">${icon('📌')}다음 연락 (필요할 때만)</label><p class="hint">다시 연락드려야 하면 날짜를 고르고 짧게 적어 주세요. 모아보기의 '다음 연락 예정'에 나옵니다.</p>
+      <input type="date" id="v_next"><input type="text" id="v_followNote" style="margin-top:8px" placeholder="예: 수술 뒤 전화 드리기" aria-label="다음 연락 메모"></div>
+    <div class="card"><label class="t" for="v_ph">${icon('📷')}사진 (선택)</label><p class="hint">꼭 필요할 때만 올려 주세요. 10장까지, 휴대폰에서 줄여서 보냅니다.</p><input type="file" id="v_ph" accept="image/${'*'}" multiple><div class="thumbs" id="v_thumbs"></div><p class="phmsg" id="v_phmsg" role="status" aria-live="polite"></p></div>
+    <button class="send" id="v_send">심방보고 보내기</button>
+    <div class="msg" id="v_msg" role="status" aria-live="polite"></div>
+    <p class="tip">심방보고는 심방하실 때마다 한 건씩 보내시면 됩니다.</p>`;
+  const ministryPanel = `
+    <div class="draft" id="m_draft" role="status"><span>📝 쓰시던 사역보고를 다시 불러왔습니다.</span><br><button type="button" class="ghost" id="m_draft_clear">지우고 새로 쓰기</button></div>
+    <div class="card"><label class="t" for="m_sunday">${icon('📅')}보고하는 주일</label><input type="date" id="m_sunday" value="${lastSunday()}"></div>
+    <div class="card"><label class="t" for="m_dept">${icon('🏫')}맡은 부서</label><input type="text" id="m_dept" value="${esc(REP.dept || '')}"${REP.dept ? ' readonly' : ''}></div>
+    ${textCard('m_done', '✅', '이번 주 한 일', '예배, 공과, 심방, 모임, 행사 등', '', false)}
+    <div class="card"><p class="t">${icon('📊')}부서 돌아가는 상황</p>
+      <label class="sub2" for="m_att">출석</label><input type="text" id="m_att" placeholder="예: 학생 12명, 교사 4명">
+      <label class="sub2" for="m_mood">분위기</label><textarea class="s" id="m_mood"></textarea>
+      <label class="sub2" for="m_issues">문제·어려움</label><textarea class="s" id="m_issues"></textarea></div>
+    ${textCard('m_plan', '🗓️', '다음 주 계획', '', '', true)}
+    <div class="card"><label class="t" for="m_request">${icon('💡')}건의·결재</label><p class="hint">담임목사님께 드릴 건의나 결재받을 일</p><textarea class="s" id="m_request"></textarea>
+      <label class="row" style="margin-top:10px"><input type="checkbox" id="m_approve"><span class="nm">결재가 필요합니다</span></label></div>
+    <button class="send" id="m_send">사역보고 보내기</button>
+    <div class="msg" id="m_msg" role="status" aria-live="polite"></div>
+    <p class="tip">같은 주일을 다시 보내시면 고친 보고로 받고, 처음 보낸 것도 지난 보고에 남습니다.</p>`;
+  app.innerHTML = head + `
+    <section id="p-visit" role="tabpanel" aria-labelledby="tab-visit">${visitPanel}</section>
+    <section id="p-ministry" role="tabpanel" aria-labelledby="tab-ministry" hidden>${ministryPanel}</section>
+    <section id="p-phist" role="tabpanel" aria-labelledby="tab-phist" hidden><div id="p-phist-body"></div></section>
+    <nav class="tabbar" aria-label="화면 고르기"><div class="in" role="tablist">
+      <button type="button" role="tab" id="tab-visit" aria-controls="p-visit" aria-selected="true"><span class="e" aria-hidden="true">🏠</span>심방 보고</button>
+      <button type="button" role="tab" id="tab-ministry" aria-controls="p-ministry" aria-selected="false" tabindex="-1"><span class="e" aria-hidden="true">📋</span>사역 보고</button>
+      <button type="button" role="tab" id="tab-phist" aria-controls="p-phist" aria-selected="false" tabindex="-1"><span class="e" aria-hidden="true">📚</span>지난 보고</button>
+    </div></nav>`;
+  const $ = id => document.getElementById(id);
+  const val = id => { const el = $(id); return el ? el.value : ''; };
+  const radio = n => { const el = document.querySelector(`input[name="${n}"]:checked`); return el ? el.value : ''; };
+  const PT = ['visit', 'ministry', 'phist'];
+  function pick(name, focus) {
+    PT.forEach(t => { const on = t === name, b = $('tab-' + t); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('p-' + t).hidden = !on; });
+    if (focus) $('tab-' + name).focus();
+    window.scrollTo(0, 0);
+    if (name === 'phist' && !S.hist) loadPHist();
+  }
+  PT.forEach((t, i) => { const b = $('tab-' + t); b.addEventListener('click', () => pick(t)); b.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); pick(PT[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3], true); } }); });
+
+  // 심방한 분 — 검색과 고른 분
+  function renderPicked() {
+    $('v_picked').innerHTML = S.picked.map((x, i) => `<span class="pchip">${esc(x.name)} <small>${x.unit ? esc(x.unit) : '명단 밖'}</small><button type="button" data-unpick="${i}" aria-label="${esc(x.name)} 빼기">✕</button></span>`).join('');
+    $('v_picked_note').textContent = S.picked.length ? `${S.picked.length}분을 넣었습니다.` : '아직 넣은 분이 없습니다.';
+  }
+  function addPerson(x) {
+    if (!S.picked.some(y => y.name === x.name && y.unit === x.unit)) S.picked.push({ name: x.name, unit: x.unit || '' });
+    $('v_q').value = ''; $('v_res').innerHTML = ''; renderPicked(); saveP('visit'); $('v_q').focus();
+  }
+  let hits = [];
+  $('v_q').addEventListener('input', () => {
+    const q = $('v_q').value.replace(/[:\/]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!q) { $('v_res').innerHTML = ''; hits = []; return; }
+    hits = people.filter(p => p.name.includes(q)).slice(0, 8);
+    const exact = people.some(p => p.name === q);
+    $('v_res').innerHTML = hits.map((p, i) => `<button type="button" class="ghost" data-hit="${i}">${esc(p.name)} <small>${esc(p.unit)}</small></button>`).join('')
+      + (exact || q.length > 20 ? '' : `<button type="button" class="ghost add" data-new="1">「${esc(q)}」 명단에 없는 이름으로 넣기</button>`)
+      + (!hits.length && q.length > 20 ? '<p class="hint" style="margin:0">이름은 20자까지 적을 수 있습니다.</p>' : '');
+  });
+  $('v_res').addEventListener('click', e => {
+    const h = e.target.closest('[data-hit]'), n = e.target.closest('[data-new]');
+    if (h) addPerson(hits[Number(h.dataset.hit)]);
+    if (n) addPerson({ name: $('v_q').value.replace(/[:\/]/g, ' ').replace(/\s+/g, ' ').trim(), unit: '' });
+  });
+  $('v_picked').addEventListener('click', e => { const b = e.target.closest('[data-unpick]'); if (b) { S.picked.splice(Number(b.dataset.unpick), 1); renderPicked(); saveP('visit'); } });
+  const etc = (n, id) => document.querySelectorAll(`input[name="${n}"]`).forEach(r => r.addEventListener('change', () => { $(id).hidden = radio(n) !== '기타'; }));
+  etc('v_place', 'v_placeEtc'); etc('v_kind', 'v_kindEtc');
+
+  // 사진(선택) — 교육부서 보고와 같은 방식: 다 준비될 때까지 보내기를 막고, 읽지 못한 사진은 알려 드린다.
+  function renderPh() {
+    const busy = S.photos.some(x => x.status === 'wait'), ok = S.photos.filter(x => x.status === 'ok').length, bad = S.photos.filter(x => x.status === 'fail').length;
+    $('v_thumbs').innerHTML = S.photos.map((p, i) => {
+      const rm = busy ? '' : `<button type="button" class="ghost" data-photo-rm="${i}" aria-label="사진 ${i + 1} 빼기">빼기</button>`;
+      if (p.status === 'wait') return `<div class="ph"><span class="wait">준비 중…</span></div>`;
+      if (p.status === 'fail') return `<div class="ph"><span class="bad">읽지 못함</span><span>${esc(p.name)}</span>${rm}</div>`;
+      return `<div class="ph"><img src="${p.url}" alt="올릴 사진 ${i + 1}">${rm}</div>`;
+    }).join('');
+    $('v_phmsg').textContent = busy ? `사진을 준비하고 있습니다(${S.photos.length}장 중 ${ok + bad}장).` : bad ? `읽지 못한 사진이 ${bad}장 있습니다. [빼기]를 눌러 주세요.` : ok ? `사진 ${ok}장이 준비되었습니다.` : '';
+    $('v_phmsg').className = 'phmsg' + (bad ? ' err' : '');
+    if (!S.sendingV) { $('v_send').disabled = busy; $('v_send').textContent = busy ? '사진 준비 중…' : '심방보고 보내기'; }
+  }
+  $('v_ph').addEventListener('change', async e => {
+    const gen = ++S.gen, files = [...e.target.files].slice(0, 10);
+    S.photos = files.map(f => ({ name: f.name, status: 'wait' })); renderPh();
+    for (let i = 0; i < files.length; i++) {
+      let item;
+      try { item = Object.assign({ status: 'ok' }, await shrink(files[i])); } catch (_) { item = { name: files[i].name, status: 'fail' }; }
+      if (gen !== S.gen) return;
+      S.photos[i] = item; renderPh();
+    }
+  });
+  $('v_thumbs').addEventListener('click', e => { const rm = e.target.closest('[data-photo-rm]'); if (!rm || S.photos.some(x => x.status === 'wait')) return; S.photos.splice(Number(rm.dataset.photoRm), 1); renderPh(); });
+
+  // 쓰던 글 임시 저장 — 이 휴대폰 안에만. 보내기에 성공하면 지운다.
+  const FORM = { visit: 'p-visit', ministry: 'p-ministry' };
+  let ready = false;
+  function saveP(f) {
+    if (!ready) return;
+    const d = { savedAt: Date.now(), values: {}, checks: {}, picked: f === 'visit' ? S.picked : [] };
+    $(FORM[f]).querySelectorAll('textarea[id],input[type=text][id]:not(#v_q),input[type=date][id],input[type=time][id]').forEach(el => { if (el.value && el.value !== el.defaultValue) d.values[el.id] = el.value; });
+    $(FORM[f]).querySelectorAll('input[type=radio][id],input[type=checkbox][id]').forEach(el => { if (el.checked) d.checks[el.id] = true; });
+    const empty = !Object.keys(d.values).length && !Object.keys(d.checks).length && !d.picked.length;
+    try { empty ? localStorage.removeItem(DK(f)) : localStorage.setItem(DK(f), JSON.stringify(d)); } catch (_) {}
+  }
+  function clearP(f) { try { localStorage.removeItem(DK(f)); } catch (_) {} }
+  function restoreP(f) {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(DK(f)) || 'null'); } catch (_) { d = null; }
+    if (!d || !d.savedAt || Date.now() - d.savedAt > 8 * 864e5) { clearP(f); return false; }
+    Object.keys(d.values || {}).forEach(id => { const el = $(id); if (el) el.value = d.values[id]; });
+    Object.keys(d.checks || {}).forEach(id => { const el = $(id); if (el) { el.checked = true; el.dispatchEvent(new Event('change')); } });
+    if (f === 'visit' && Array.isArray(d.picked)) { S.picked = d.picked.filter(x => x && x.name); renderPicked(); }
+    return true;
+  }
+  ['visit', 'ministry'].forEach(f => {
+    if (restoreP(f)) $(f === 'visit' ? 'v_draft' : 'm_draft').classList.add('show');
+    $(FORM[f]).addEventListener('input', () => saveP(f)); $(FORM[f]).addEventListener('change', () => saveP(f));
+  });
+  $('v_draft_clear').addEventListener('click', () => { clearP('visit'); location.reload(); });
+  $('m_draft_clear').addEventListener('click', () => { clearP('ministry'); location.reload(); });
+  renderPicked();
+  ready = true;
+
+  const fail = (box, t, focusId) => { box.className = 'msg err'; box.textContent = t; if (focusId && $(focusId)) { $(focusId).scrollIntoView({ block: 'center' }); $(focusId).focus({ preventScroll: true }); } };
+  $('v_send').addEventListener('click', () => {
+    if (S.sendingV) return;
+    const msg = $('v_msg'), btn = $('v_send');
+    if (!val('v_date')) return fail(msg, '심방한 날짜를 골라 주세요.', 'v_date');
+    if (!S.picked.length) return fail(msg, '심방한 분을 한 분 이상 넣어 주세요. 이름을 적고 아래 목록에서 눌러 주세요.', 'v_q');
+    if (!radio('v_place')) return fail(msg, '장소를 골라 주세요.', 'v_place_0');
+    if (!radio('v_kind')) return fail(msg, '심방 종류를 골라 주세요.', 'v_kind_0');
+    if (!val('v_content').trim()) return fail(msg, '심방 내용을 적어 주세요.', 'v_content');
+    if (S.photos.some(x => x.status === 'wait')) return fail(msg, '사진을 아직 준비하고 있습니다. 준비가 끝나면 다시 눌러 주세요.');
+    if (S.photos.some(x => x.status === 'fail')) return fail(msg, '읽지 못한 사진이 있습니다. 사진 칸에서 [빼기]를 눌러 주세요.', 'v_ph');
+    const p = { k: REP.k, type: 'visit', date: val('v_date'), time: val('v_time'), people: S.picked.map(x => ({ name: x.name, unit: x.unit })),
+      place: radio('v_place'), placeEtc: val('v_placeEtc'), kind: radio('v_kind'), kindEtc: val('v_kindEtc'), content: val('v_content'), prayer: val('v_prayer'),
+      nextContact: val('v_next'), followNote: val('v_followNote'), photos: S.photos.filter(x => x.status === 'ok').map(x => ({ name: x.name, type: x.type, data: x.data })) };
+    S.sendingV = true; btn.disabled = true; btn.textContent = p.photos.length ? '사진과 함께 보내는 중…' : '보내는 중…'; msg.className = 'msg';
+    google.script.run
+      .withSuccessHandler(r => {
+        clearP('visit'); $('v_draft').classList.remove('show'); S.hist = false;
+        // 한 건을 보냈으면 다음 심방을 위해 칸을 비운다(같은 보고가 두 번 가지 않게). 날짜는 오늘로.
+        ready = false;
+        $('p-visit').querySelectorAll('textarea,input[type=text],input[type=time]').forEach(el => { el.value = ''; });
+        $('p-visit').querySelectorAll('input[type=radio]').forEach(el => { el.checked = false; });
+        $('v_next').value = ''; $('v_date').value = todayStr(); $('v_ph').value = ''; $('v_placeEtc').hidden = true; $('v_kindEtc').hidden = true;
+        S.picked = []; S.photos = []; renderPicked(); renderPh(); ready = true;
+        S.sendingV = false; btn.disabled = false; btn.textContent = '심방보고 보내기';
+        msg.className = 'msg ok'; msg.innerHTML = '🎉 ' + esc(r) + '<br>다음 심방도 이 화면에서 새로 적어 보내시면 됩니다.<button type="button" class="ghost" data-pgo="phist">📚 지난 보고에서 확인하기</button>';
+        msg.scrollIntoView({ block: 'center' });
+      })
+      .withFailureHandler(e => { S.sendingV = false; btn.disabled = false; btn.textContent = '심방보고 보내기'; fail(msg, (e && e.message) || '보내지 못했습니다. 잠시 후 다시 눌러 주세요. 쓰신 글은 그대로 있습니다.'); })
+      .submitPastorReport(p);
+  });
+  $('m_send').addEventListener('click', () => {
+    if (S.sendingM) return;
+    const msg = $('m_msg'), btn = $('m_send');
+    if (!val('m_sunday')) return fail(msg, '보고하는 주일을 골라 주세요.', 'm_sunday');
+    if (!val('m_dept').trim()) return fail(msg, '맡은 부서를 적어 주세요.', 'm_dept');
+    if (!['m_done', 'm_att', 'm_mood', 'm_issues', 'm_plan', 'm_request'].some(id => val(id).trim())) return fail(msg, '보고할 내용을 한 칸 이상 적어 주세요.', 'm_done');
+    if ($('m_approve').checked && !val('m_request').trim()) return fail(msg, '결재가 필요하면 건의·결재 칸에 내용을 적어 주세요.', 'm_request');
+    const p = { k: REP.k, type: 'ministry', sunday: val('m_sunday'), dept: val('m_dept'), done: val('m_done'), attendance: val('m_att'), mood: val('m_mood'), issues: val('m_issues'),
+      plan: val('m_plan'), request: val('m_request'), needsApproval: $('m_approve').checked };
+    S.sendingM = true; btn.disabled = true; btn.textContent = '보내는 중…'; msg.className = 'msg';
+    google.script.run
+      .withSuccessHandler(r => {
+        clearP('ministry'); $('m_draft').classList.remove('show'); S.hist = false;
+        S.sendingM = false; S.mLabel = '다시 보내기(수정)'; btn.disabled = false; btn.textContent = S.mLabel;
+        msg.className = 'msg ok'; msg.innerHTML = '🎉 ' + esc(r) + '<button type="button" class="ghost" data-pgo="phist">📚 지난 보고에서 확인하기</button>';
+      })
+      .withFailureHandler(e => { S.sendingM = false; btn.disabled = false; btn.textContent = S.mLabel; fail(msg, (e && e.message) || '보내지 못했습니다. 잠시 후 다시 눌러 주세요. 쓰신 글은 그대로 있습니다.'); })
+      .submitPastorReport(p);
+  });
+
+  // 지난 보고 — 이 목사님이 보낸 심방·사역 보고만(서버가 거른다)
+  function loadPHist() {
+    const box = $('p-phist-body');
+    box.innerHTML = loadingHtml('지난 보고를 불러오는 중입니다…');
+    google.script.run
+      .withSuccessHandler(d => { S.hist = true; renderPHist(d); })
+      .withFailureHandler(e => { box.innerHTML = errorHtml((e && e.message) || '불러오지 못했습니다.', 'phist'); })
+      .getPastorHistory(REP.k);
+  }
+  function renderPHist(d) {
+    const box = $('p-phist-body');
+    const vs = d.visits || [], ms = d.ministry || [];
+    const visits = vs.length ? vs.map((v, i) => `<details class="wk"${i === 0 ? ' open' : ''}><summary><span class="when"><b>${esc(dayText(v.date))}${v.time ? ' ' + esc(v.time) : ''} · ${esc((v.people || []).map(x => x.name).join(', '))}</b><span>${esc(v.place)} · ${esc(v.kind)}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="body"><p class="hint" style="margin:0">보낸 시각 · ${esc(v.submittedAt || '')} · 접수번호 ${esc(v.id)}</p>${visitHtml(v, false)}</div></details>`).join('')
+      : `<div class="card empty"><span class="big" aria-hidden="true">🌱</span><p><b>아직 보낸 심방보고가 없습니다</b></p><button type="button" class="ghost add" data-pgo="visit">심방보고 쓰러 가기</button></div>`;
+    const weeks = ms.length ? ms.map((w, i) => `<details class="wk"${i === 0 ? ' open' : ''}><summary><span class="when"><b>${esc(weekText(w.week))}</b><span>${esc(w.latest.dept)}${w.edited ? ` · <span class="tag edit">수정됨</span>` : ''}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="body"><p class="hint" style="margin:0">${w.edited ? '마지막으로 보낸 내용' : '보낸 시각'} · ${esc(w.latest.submittedAt || '')}</p>${ministryHtml(w.latest)}
+        ${w.earlier.length ? `<details class="old"><summary>이전에 보낸 내용 ${w.earlier.length}개 보기</summary>${w.earlier.map(v => `<div class="ver"><p class="when">${esc(v.submittedAt || '')}에 보낸 내용</p>${ministryHtml(v)}</div>`).join('')}</details>` : ''}</div></details>`).join('')
+      : `<div class="card empty"><span class="big" aria-hidden="true">🌱</span><p><b>아직 보낸 사역보고가 없습니다</b></p><button type="button" class="ghost add" data-pgo="ministry">사역보고 쓰러 가기</button></div>`;
+    box.innerHTML = `<h2 class="sect" id="h-visits">${icon('🏠')}심방 보고 <small>${vs.length}건</small></h2>${visits}<h2 class="sect" id="h-ministry">${icon('📋')}사역 보고 <small>${ms.length}주</small></h2>${weeks}`;
+  }
+  document.addEventListener('click', e => {
+    const go = e.target.closest('[data-pgo]'), retry = e.target.closest('[data-retry]');
+    if (go) pick(go.dataset.pgo);
+    if (retry && retry.dataset.retry === 'phist') loadPHist();
+  });
+}
+
 // ───────────── 시작 ─────────────
 let UNIT_WORD = '구역';
 if (!REP) {
   app.innerHTML = `<div class="hero">${ART_ZONE}<div><h1>북부산성결교회 보고</h1></div></div><div class="card">링크가 올바르지 않습니다.<br>담임목사님께 받은 개인 링크로 다시 열어 주세요.</div>`;
+} else if (REP.pastor) {
+  startPastor();   // v19: 부목사 링크
 } else {
   // v14 (형님 11/15): 청년부가 청년 보고의 주인 — 종류는 부서지만 양식은 v11 청년 보고(오전예배·청년예배·오후 청년모임) 그대로.
   const isDept = String(REP.kind).trim() === '부서' && !REP.youth;

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>북부산성결교회 주간 목양 보고</title>
+<!-- v24 (v19 배포 묶음 · 형님 TG 277465150 · 277465910): 부목사 보고 칸을 더한다 — 열람자 시트 4번째 칸이 있는 분만 위 바로 가기에 [부목사 보고]가 생기고 맨 아래에 이 주일 사역보고·최근 12주 심방·성도별 심방·다음 연락 예정이 나온다. 형님은 두 분 모두, 부목사님은 본인 것만. 그 칸이 빈 열람자에게는 v23과 같은 화면. -->
 <!-- v16 (형님 11/09 12:5x 바로잡음 두 번): 최근 12주 출석률의 부서 고르기를 예전 그대로 되살린다(처음엔 교육부서 합계, 부서를 고르면 그 부서 선이 함께). 옆의 '함께 볼 부서' 글자만 없앤다. 주마다 늘어놓은 숫자 줄과 어려운 설명은 v15대로 없앤 채. -->
 <!-- v22 (형님 11/29): 청년부 카드·210구역 자리·교육부서 출석 현황에 오전예배와 청년모임 출석을 따로 보인다. 청년모임은 새 보고면 이름 체크(못 온 분과 이유), 예전 보고면 숫자만. 임원별 링크로 나뉘어 들어온 주는 '출석 체크: 누구 · 청년모임·특이사항: 누구'를 보인다. 교육부서 합계 숫자는 예전처럼 오전예배 값. 다른 카드는 그대로. -->
 <!-- v20 (형님 11/15): 청년부가 청년 보고의 주인. 청년부 카드에 오전예배 출석·청년예배·결석·오후 청년모임·특이사항·건의사항을 모두 담고, 210구역 자리는 '청년부 보고에서 채웠습니다'로 출석·결석만. 예전 모양(210구역이 주인)이 오면 v19 그대로 그린다. -->
@@ -59,10 +60,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .jump{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 -4px 12px;padding:8px 4px;background:var(--bg)}.jump a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:var(--acc);color:var(--card);font-weight:700;text-decoration:none;font-size:1.05rem}.jump a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 #zones-section,#education-section{scroll-margin-top:76px}
 .lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;touch-action:pan-y}.lb[hidden]{display:none}.lb img{max-width:100vw;max-height:84vh;object-fit:contain;user-select:none;-webkit-user-drag:none}.lb button{position:absolute;background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:28px;line-height:48px;cursor:pointer}.lb .lx{top:calc(env(safe-area-inset-top,0px) + 12px);right:12px}.lb .lp{left:8px;top:50%;transform:translateY(-50%)}.lb .ln{right:8px;top:50%;transform:translateY(-50%)}.lb .lc{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);left:0;right:0;text-align:center;color:#fff;font-size:1rem}.lb .lm{color:#fff;padding:24px;text-align:center}
+.jump.three{grid-template-columns:1fr 1fr 1fr}#pastor-section{scroll-margin-top:76px}
+.sub-h{margin:0 0 10px;font-size:1.1rem}.pv-group{padding:12px 0;border-top:1px solid var(--line)}.pv-group:first-of-type{border-top:0}.pv-group h4{font-size:1.05rem;color:var(--ink)}
+.pv{padding:12px 0}.pv.hot{border-left:4px solid var(--acc);padding-left:12px}.pv-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin:0}.pv-head .tag:first-of-type{margin-left:8px}.pv-people{font-weight:700;margin:4px 0}.pv-text{white-space:pre-wrap;margin:4px 0}
 </style></head><body><div class="wrap">
 <header class="top"><div><p class="eyebrow">북부산성결교회 · 주간 목양 보고</p><h1 id="title">주간 보고</h1></div>
 <nav class="weeknav" aria-label="보고 주일 바꾸기"><button type="button" id="prev" aria-label="한 주 전">‹ 전 주</button><input id="week" type="date" aria-label="보고 주일"><button type="button" id="next" aria-label="한 주 뒤">다음 주 ›</button></nav></header>
-<nav class="jump" aria-label="바로 가기"><a href="#zones-section">구역 보고</a><a href="#education-section">교육부서 보고</a></nav>
+<nav class="jump" id="jump" aria-label="바로 가기"><a href="#zones-section">구역 보고</a><a href="#education-section">교육부서 보고</a><a href="#pastor-section" id="jump-pastor" hidden>부목사 보고</a></nav>
 <p id="message" class="hint" role="status" aria-live="polite"></p><div id="content"></div>
 <p class="footer">출석 추이 그래프는 교육부서 보고만 사용합니다. 다시 보낸 보고는 마지막 것만 보입니다.<br>결석 사유·기도제목은 교역자 열람용입니다. 열람 링크를 다른 분께 전달하지 마세요.</p></div>
 <script src="../config.js"></script>
@@ -215,6 +219,48 @@ const missingCard = u => u.derivedFrom
   ? `<article class="card unit" id="${anchor(u)}"><div class="unit-head"><h3>${esc(slotName(u))}</h3><span class="head-right">${stateTag(false)}</span></div><p class="hint">따로 보고하지 않는 자리입니다. ${esc(u.from)} 보고가 들어오면 채워집니다.</p></article>`
   : `<article class="card unit missing" id="${anchor(u)}"><div class="unit-head"><h3>${esc(u.name)}</h3><span class="head-right">${stateTag(false)}</span></div></article>`;
 
+// v19 (형님 TG 277465150 · 277465910): 부목사 보고 — 서버는 열람자 시트 4번째 칸이 있는 분에게만 data.pastors를 보낸다
+// (형님 = 두 분 모두, 부목사 = 본인 것만, 빈칸 = 이 칸이 아예 없음 → 화면도 v23 그대로).
+const URGENT_WORDS = /입원|수술|장례|별세|소천|사고|응급|위독/;
+const dayLabel = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return esc(s || ''); const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return `${+m[2]}월 ${+m[3]}일(${'일월화수목금토'[d.getUTCDay()]})`; };
+const personTag = x => `${esc(x.name)} <span class="meta">${x.unit ? esc(x.unit) : '명단 밖'}</span>`;
+function pastorVisit(v, showPastor) {
+  const hot = URGENT_WORDS.test(v.content + ' ' + v.prayer);
+  const photos = (v.photos || []).map((p, i) => `<a href="${esc(p.url)}" class="ph" data-g="pv-${esc(v.id)}" data-big="${esc(String(p.thumbnail || '').replace(/sz=w\d+/, 'sz=w1600'))}" target="_blank" rel="noreferrer"><img src="${esc(p.thumbnail)}" alt="심방 사진 ${i + 1}" loading="lazy"></a>`).join('');
+  return `<li class="pv${hot ? ' hot' : ''}"><p class="pv-head"><span class="who">${dayLabel(v.date)}${v.time ? ' ' + esc(v.time) : ''}</span><span class="tag">${esc(v.place)}${v.placeEtc ? ' · ' + esc(v.placeEtc) : ''}</span><span class="tag">${esc(v.kind)}${v.kindEtc ? ' · ' + esc(v.kindEtc) : ''}</span>${hot ? '<span class="tag hot">살펴볼 소식</span>' : ''}${showPastor ? `<span class="tag">${esc(v.pastor)}</span>` : ''}</p>
+    <p class="pv-people">${(v.people || []).map(personTag).join(', ')}</p>
+    <p class="pv-text">${esc(v.content)}</p>${v.prayer ? `<p class="pv-text"><b>기도제목</b> ${esc(v.prayer)}</p>` : ''}
+    ${v.nextContact || v.followNote ? `<p class="meta">다음 연락: ${v.nextContact ? dayLabel(v.nextContact) : ''}${v.followNote ? ' · ' + esc(v.followNote) : ''}</p>` : ''}${photos ? `<div class="photos">${photos}</div>` : ''}</li>`;
+}
+function pastorMinistry(m) {
+  const r = m.report;
+  const head = `<div class="unit-head"><h3>${esc(m.pastor)}</h3><div class="head-right"><span class="kind">${esc(m.dept || '부서 미정')}</span>${stateTag(!!r)}</div></div>`;
+  if (!r) return `<article class="card unit missing">${head}<p class="blank">이 주일 사역보고가 아직 없습니다.</p></article>`;
+  const blanks = [];
+  const situation = [['출석', r.attendance], ['분위기', r.mood], ['문제·어려움', r.issues]].filter(x => String(x[1] || '').trim()).map(x => x[0] + ': ' + x[1]).join('\n');
+  return `<article class="card unit">${head}${m.edited ? `<p class="hint from">고쳐서 다시 보낸 보고입니다(${m.count}번 보냄). 마지막 것을 보입니다.</p>` : ''}
+    ${r.needsApproval ? `<div class="alert"><strong>결재가 필요합니다</strong><p>${esc(r.request)}</p></div>` : ''}
+    <div class="fields">${field('이번 주 한 일', r.done, blanks)}${field('부서 돌아가는 상황', situation, blanks)}${field('다음 주 계획', r.plan, blanks)}${r.needsApproval ? '' : field('건의·결재', r.request, blanks)}</div>${blankLine(blanks)}
+    <p class="hint" style="margin-top:8px">보낸 시각 ${esc(r.submittedAt || '')}</p></article>`;
+}
+function pastorSection(P) {
+  if (!P) return '';
+  const all = P.scope === 'all';
+  const groups = P.pastors.map(p => {
+    const list = P.visits.filter(v => v.pastor === p.name);
+    return `<div class="pv-group"><h4>${esc(p.name)}${p.dept ? ' · ' + esc(p.dept) : ''} <span class="count">${list.length}건</span></h4>${list.length ? `<ul class="list">${list.map(v => pastorVisit(v, false)).join('')}</ul>` : '<p class="hint">이 기간에 보낸 심방보고가 없습니다.</p>'}</div>`;
+  }).join('');
+  const byPerson = P.byPerson.length ? `<ul class="list">${P.byPerson.map(g => `<li><span class="who">${esc(g.name)}</span> <span class="tag">${g.unit ? esc(g.unit) : '명단 밖'}</span><br><span class="meta">${g.count}번 · 마지막 ${dayLabel(g.last)}${all ? ' · ' + g.pastors.map(esc).join(', ') : ''}</span></li>`).join('')}</ul>` : '<p class="hint">이 기간에 심방한 분이 없습니다.</p>';
+  const follow = P.followUps.length ? `<ul class="list">${P.followUps.map(f => `<li><span class="who">${dayLabel(f.date)}</span> ${f.people.map(esc).join(', ')}<br><span class="meta">${f.note ? esc(f.note) + ' · ' : ''}${dayLabel(f.visitDate)} 심방${all ? ' · ' + esc(f.pastor) : ''}</span></li>`).join('')}</ul>` : '<p class="hint">다음 연락을 적어 둔 심방이 없습니다.</p>';
+  return `<section class="section" id="pastor-section"><div class="section-head"><h2>부목사 보고</h2><span class="count">${all ? '두 분 모두' : '본인 보고만'}</span></div>
+    <h3 class="sub-h">${esc(weekText(P.week))} 사역보고</h3>
+    <div class="grid">${P.ministry.map(pastorMinistry).join('') || '<p class="card hint">등록된 부목사 보고자가 없습니다.</p>'}</div>
+    <article class="card" id="pastor-visits" style="margin-top:16px"><h3>최근 12주 심방 <span class="count">${dayLabel(P.from)} ~ ${dayLabel(P.to)} · ${P.visits.length}건</span></h3>${groups || '<p class="hint">등록된 부목사 보고자가 없습니다.</p>'}</article>
+    <div class="grid"><article class="card" id="pastor-people"><h3>성도별 심방 <span class="count">${P.byPerson.length}명</span></h3>${byPerson}</article>
+      <article class="card" id="pastor-follow"><h3>다음 연락 예정 <span class="count">${P.followUps.length}건</span></h3>${follow}</article></div>
+    <p class="hint">심방은 심방한 날짜로, 사역보고는 보고 주일로 모읍니다. 같은 주일에 다시 보낸 사역보고는 마지막 것만 보입니다.</p></section>`;
+}
+
 function render(data) {
   current = data;
   const thisSunday = data.thisSunday || data.selectedWeek;
@@ -289,7 +335,8 @@ function render(data) {
 
   const prayers = `<section class="section card" id="prayer-section"><h2>교육부서 기도제목</h2>${data.prayers.length ? `<ul class="list">${data.prayers.map(p => `<li><span class="who">${esc(p.unit)}</span><p style="white-space:pre-wrap;margin:2px 0 0">${esc(p.text)}</p></li>`).join('')}</ul>` : '<p class="hint">이 주일에 적힌 교육부서 기도제목이 없습니다.</p>'}</section>`;
 
-  $('content').innerHTML = tiles + status + urgent + fresh + absent + watch + zoneSec + eduSec + prayers;
+  $('content').innerHTML = tiles + status + urgent + fresh + absent + watch + zoneSec + eduSec + prayers + pastorSection(data.pastors);   // v19
+  $('jump-pastor').hidden = !data.pastors; $('jump').classList.toggle('three', !!data.pastors);
   $('trend-unit').addEventListener('change', e => { $('trend-chart').innerHTML = trendChart(current, e.target.value); });   // v16: 예전 동작(주마다 숫자 줄은 v15대로 없음)
 }
 
