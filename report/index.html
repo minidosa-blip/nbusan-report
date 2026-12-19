@@ -119,6 +119,8 @@
   .tag{display:inline-block;font-size:1rem;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--skybg);color:var(--sky);margin-left:4px;white-space:nowrap}
   .tag.hot{background:var(--warnbg);color:var(--warn)}
   .tag.edit{background:var(--lemonbg);color:var(--lemon)}
+  .tag.sg-ok{background:var(--skybg);color:var(--sky)}.tag.sg-no{background:var(--warnbg);color:var(--warn)}
+  .sign{margin:8px 0 0;padding:10px 12px;border-radius:12px;font-weight:700}.sign.ok{background:var(--skybg);color:var(--sky)}.sign.no{background:var(--warnbg);color:var(--warn)}.sign .memo{font-weight:600;color:var(--ink)}.sign .soft{font-weight:600}
   .urgent{background:var(--warnbg);border-left:5px solid var(--warn);padding:12px 14px;border-radius:14px;margin-top:10px}
   .urgent strong{color:var(--warn)}
   .field{padding:12px 14px;background:var(--field);border:1px solid var(--line);border-radius:16px;margin-top:10px}
@@ -653,14 +655,18 @@ function reportBody(r) {
   const absentPart = r.youth && (r.attendancePending || r.part === '사역') ? '' : `<div class="field"><h4>🧡 ${am}결석자</h4>${absentListHtml(r.absent, '모두 오셨습니다')}</div>`;
   return `${r.attendance ? `<div class="field"><h4>${r.youth ? '⛪ 오전예배 출석' : '⛪ 주일예배 출석'}</h4><p>출석 ${r.attendance.present == null ? '—' : r.attendance.present}명 · 결석 ${r.absent.length}명${r.attendance.total == null ? '' : ` (명단 ${r.attendance.total}명)`}</p></div>` : ''}${absentPart}${r.youth && r.part === '사역' ? byHtml(r) : youthCount(r)}${zoneMeetingHtml(r)}${fieldHtml(progressLabel(r), r.progress)}${fieldHtml(FIELD.note, r.note)}${fieldHtml(FIELD.suggest, r.suggest)}`;
 }
+// v20 (형님 TG 1022 · 1024): 담임목사 확인·결재 표시 — 서버가 확인 표시가 있는 보고에만 signoff를 붙인다(이 보고자 것만).
+const signDay = at => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(at || ''); return m ? `${+m[1]}/${+m[2]}` : ''; };
+const signTag = s => s ? ` · <span class="tag ${s.action === '반려' ? 'sg-no' : 'sg-ok'}">${esc(s.action)} ${s.action === '반려' ? '✗' : '✓'}</span>` : '';
+const signLine = s => s ? `<p class="sign ${s.action === '반려' ? 'no' : 'ok'}">담임목사 ${esc(s.action)} ${s.action === '반려' ? '✗' : '✓'} ${esc(signDay(s.at))}${s.memo ? `<br><span class="memo">${esc(s.memo)}</span>` : ''}${s.stale ? '<br><span class="soft">확인한 뒤에 고쳐 보내신 내용은 아직 확인 전입니다.</span>' : ''}</p>` : '';
 function renderHistory(d) {
   const box = document.getElementById('p-history-body');
   if (!d.weeks.length) { box.innerHTML = emptyHtml(UNIT_WORD); return; }
   box.innerHTML = `<p class="hint" style="margin:0 4px 12px">주일을 누르면 그 주에 보내신 내용이 펼쳐집니다. 고쳐서 다시 보내신 주는 <span class="tag edit">수정됨</span> 표시가 있고, 처음 보낸 내용도 볼 수 있습니다.</p>` +
     d.weeks.map((w, i) => {
       const r = w.latest, n = r.absent.length + (r.teacherAbsent || []).length;
-      return `<details class="wk"${i === 0 ? ' open' : ''}><summary><span class="when"><b>${esc(weekText(w.week))}</b><span>결석 ${n}명${w.edited ? ` · <span class="tag edit">수정됨</span>` : ''}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
-        <div class="body"><p class="hint" style="margin:0">${w.edited ? '마지막으로 보낸 내용' : '보낸 시각'} · ${esc(r.submittedAt || '시각 기록 없음')}</p>${reportBody(r)}
+      return `<details class="wk"${i === 0 ? ' open' : ''}><summary><span class="when"><b>${esc(weekText(w.week))}</b><span>결석 ${n}명${w.edited ? ` · <span class="tag edit">수정됨</span>` : ''}${signTag(w.signoff)}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="body"><p class="hint" style="margin:0">${w.edited ? '마지막으로 보낸 내용' : '보낸 시각'} · ${esc(r.submittedAt || '시각 기록 없음')}</p>${signLine(w.signoff)}${reportBody(r)}
         ${w.earlier.length ? `<details class="old"><summary>이전에 보낸 내용 ${w.earlier.length}개 보기</summary>${w.earlier.map(v => `<div class="ver"><p class="when">${esc(v.submittedAt || '시각 기록 없음')}에 보낸 내용</p>${reportBody(v)}</div>`).join('')}</details>` : ''}</div></details>`;
     }).join('');
 }
@@ -890,11 +896,11 @@ function startPastor() {
   function renderPHist(d) {
     const box = $('p-phist-body');
     const vs = d.visits || [], ms = d.ministry || [];
-    const visits = vs.length ? vs.map((v, i) => `<details class="wk"${i === 0 ? ' open' : ''}><summary><span class="when"><b>${esc(dayText(v.date))}${v.time ? ' ' + esc(v.time) : ''} · ${esc((v.people || []).map(x => x.name).join(', '))}</b><span>${esc(v.place)} · ${esc(v.kind)}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
-        <div class="body"><p class="hint" style="margin:0">보낸 시각 · ${esc(v.submittedAt || '')} · 접수번호 ${esc(v.id)}</p>${visitHtml(v, false)}</div></details>`).join('')
+    const visits = vs.length ? vs.map((v, i) => `<details class="wk"${i === 0 ? ' open' : ''}><summary><span class="when"><b>${esc(dayText(v.date))}${v.time ? ' ' + esc(v.time) : ''} · ${esc((v.people || []).map(x => x.name).join(', '))}</b><span>${esc(v.place)} · ${esc(v.kind)}${signTag(v.signoff)}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="body"><p class="hint" style="margin:0">보낸 시각 · ${esc(v.submittedAt || '')} · 접수번호 ${esc(v.id)}</p>${signLine(v.signoff)}${visitHtml(v, false)}</div></details>`).join('')
       : `<div class="card empty"><span class="big" aria-hidden="true">🌱</span><p><b>아직 보낸 심방보고가 없습니다</b></p><button type="button" class="ghost add" data-pgo="visit">심방보고 쓰러 가기</button></div>`;
-    const weeks = ms.length ? ms.map((w, i) => `<details class="wk"${i === 0 ? ' open' : ''}><summary><span class="when"><b>${esc(weekText(w.week))}</b><span>${esc(w.latest.dept)}${w.edited ? ` · <span class="tag edit">수정됨</span>` : ''}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
-        <div class="body"><p class="hint" style="margin:0">${w.edited ? '마지막으로 보낸 내용' : '보낸 시각'} · ${esc(w.latest.submittedAt || '')}</p>${ministryHtml(w.latest)}
+    const weeks = ms.length ? ms.map((w, i) => `<details class="wk"${i === 0 ? ' open' : ''}><summary><span class="when"><b>${esc(weekText(w.week))}</b><span>${esc(w.latest.dept)}${w.edited ? ` · <span class="tag edit">수정됨</span>` : ''}${signTag(w.signoff)}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="body"><p class="hint" style="margin:0">${w.edited ? '마지막으로 보낸 내용' : '보낸 시각'} · ${esc(w.latest.submittedAt || '')}</p>${signLine(w.signoff)}${ministryHtml(w.latest)}
         ${w.earlier.length ? `<details class="old"><summary>이전에 보낸 내용 ${w.earlier.length}개 보기</summary>${w.earlier.map(v => `<div class="ver"><p class="when">${esc(v.submittedAt || '')}에 보낸 내용</p>${ministryHtml(v)}</div>`).join('')}</details>` : ''}</div></details>`).join('')
       : `<div class="card empty"><span class="big" aria-hidden="true">🌱</span><p><b>아직 보낸 사역보고가 없습니다</b></p><button type="button" class="ghost add" data-pgo="ministry">사역보고 쓰러 가기</button></div>`;
     box.innerHTML = `<h2 class="sect" id="h-visits">${icon('🏠')}심방 보고 <small>${vs.length}건</small></h2>${visits}<h2 class="sect" id="h-ministry">${icon('📋')}사역 보고 <small>${ms.length}주</small></h2>${weeks}`;
