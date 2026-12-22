@@ -100,6 +100,9 @@
   .msg .ghost{margin-top:10px;display:block}
   .draft{display:none;background:var(--lemonbg);color:var(--lemon);border-radius:16px;padding:12px 14px;margin:0 0 16px;font-weight:600}
   .draft.show{display:block}
+  .prefill{display:none;background:var(--skybg);color:var(--sky);border-radius:16px;padding:12px 14px;margin:0 0 16px;font-weight:600}.prefill.show{display:block}
+  .prefill p{margin:0}.prefill .pfh{font-weight:600;color:var(--ink);margin-top:6px}.prefill .ghost{margin-top:10px}.prefill .row{margin-top:10px}.prefill ul{margin:6px 0 0;padding-left:20px;color:var(--ink);font-weight:600}
+  .lastsign .sign{margin:0 0 16px}
   .draft .ghost{margin-top:8px}
   .tip{font-size:1rem;color:var(--soft);margin-top:20px;text-align:center}
   .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -302,6 +305,7 @@ function addMemberHtml(id) {
       <div class="btns"><button type="button" class="ghost add" data-addm-save="${id}">명단에 넣기</button><button type="button" class="ghost" data-addm-cancel="${id}">닫기</button></div>
       <p class="addmsg" id="${id}_addmsg" role="status" aria-live="polite"></p></div>`;
 }
+const REPAINT = {};   // v22: 칸 id → 다시 칠하기(이벤트를 보내지 않는다)
 const choiceOf = (id, i) => document.getElementById(`${id}_p${i}`).checked ? 'p' : document.getElementById(`${id}_a${i}`).checked ? 'a' : '';
 function wireAttend(id, names) {
   if (!names.length) return;
@@ -323,6 +327,7 @@ function wireAttend(id, names) {
     document.getElementById(`${id}_w${i}`).addEventListener('input', () => paint(i));
   });
   count();
+  REPAINT[id] = () => { names.forEach((_, i) => paint(i)); count(); };
 }
 function readAttend(id, names) {
   if (!names.length) {
@@ -378,6 +383,7 @@ function wireYouth(names, adult) {
     else if (document.getElementById(`y_w${i}`).value.trim()) document.getElementById(`y_w${i}`).classList.add('show');
   });
   count();
+  REPAINT.y = () => { names.forEach((_, i) => { if (!adult) document.getElementById(`y_w${i}`).classList.toggle('show', !!document.getElementById(`y_w${i}`).value.trim()); paint(i); }); count(); };
 }
 function readYouth(names) {
   if (!names.length) {
@@ -429,6 +435,7 @@ function wireZoneAbsent(names) {
   const zaAdd = document.getElementById('za_add'); if (zaAdd) zaAdd.addEventListener('click', () => { addExtraRow().querySelector('input').focus(); });
   if (!names.length) addExtraRow();
   count();
+  REPAINT.za = () => { names.forEach((_, i) => { const on = document.getElementById(`za_c${i}`).checked; document.getElementById(`za_r${i}`).classList.toggle('on', on); document.getElementById(`za_w${i}`).classList.toggle('show', on); }); count(); };
 }
 const cleanName = s => s.replace(/:/g, '·').replace(/\s*\/\s*/g, ' ').trim();
 const cleanReason = s => s.replace(/\s+\/\s+/g, ', ').trim();
@@ -715,8 +722,10 @@ function startPastor() {
     <div class="msg" id="v_msg" role="status" aria-live="polite"></div>
     <p class="tip">심방보고는 심방하실 때마다 한 건씩 보내시면 됩니다.</p>`;
   const ministryPanel = `
+    <div class="lastsign" id="m_lastsign" aria-live="polite"></div>
     <div class="draft" id="m_draft" role="status"><span>📝 쓰시던 사역보고를 다시 불러왔습니다.</span><br><button type="button" class="ghost" id="m_draft_clear">지우고 새로 쓰기</button></div>
     <div class="card"><label class="t" for="m_sunday">${icon('📅')}보고하는 주일</label><input type="date" id="m_sunday" value="${lastSunday()}"></div>
+    <div class="prefill" id="m_prefill" role="status"></div>
     <div class="card"><label class="t" for="m_dept">${icon('🏫')}맡은 부서</label><input type="text" id="m_dept" value="${esc(REP.dept || '')}"${REP.dept ? ' readonly' : ''}></div>
     ${textCard('m_done', '✅', '이번 주 한 일', '예배, 공과, 심방, 모임, 행사 등', '', false)}
     <div class="card"><p class="t">${icon('📊')}부서 돌아가는 상황</p>
@@ -833,6 +842,70 @@ function startPastor() {
   renderPicked();
   ready = true;
 
+  // ───── v22 (형님 TG 277466031 나·다): 사역보고 — 지난 사역보고의 담임목사 확인 한 줄 · 이미 보낸 주일을 고르면 보낸 내용으로 채우기 ─────
+  // 보낸 내용은 [지난 보고]와 같은 서버 답(getPastorHistory — 이 목사님 것만)에서만 가져온다. 심방보고는 한 건씩이라 바꾸지 않는다.
+  const MP = { hist: null, filled: '', skip: '', dirty: $('m_draft').classList.contains('show'), req: 0 };
+  const M_IDS = { m_done: 'done', m_att: 'attendance', m_mood: 'mood', m_issues: 'issues', m_plan: 'plan', m_request: 'request' };
+  const mWeek = s => MP.hist ? (MP.hist.ministry || []).find(w => w.week === s) || null : null;
+  function mReset() { Object.keys(M_IDS).forEach(id => { $(id).value = ''; }); $('m_approve').checked = false; if (!$('m_dept').readOnly) $('m_dept').value = REP.dept || ''; }
+  function mLabelSet(t) { S.mLabel = t; if (!S.sendingM) $('m_send').textContent = t; }
+  function mLastSign() {
+    const w = MP.hist && (MP.hist.ministry || [])[0], s = w && w.signoff, box = $('m_lastsign');
+    if (!s) { box.innerHTML = ''; return; }
+    const no = s.action === '반려';
+    box.innerHTML = `<p class="sign ${no ? 'no' : 'ok'}">📌 지난 사역보고(${esc(weekText(w.week))}) — 담임목사 ${esc(s.action)} ${no ? '✗' : '✓'} ${esc(signDay(s.at))}${s.memo ? `<br><span class="memo">${esc(s.memo)}</span>` : ''}${s.stale ? '<br><span class="soft">확인한 뒤에 고쳐 보내신 내용은 아직 확인 전입니다.</span>' : ''}</p>`;
+  }
+  function mShow() {
+    const box = $('m_prefill'), week = val('m_sunday'), w = mWeek(week);
+    if (!w) {
+      if (MP.filled && MP.filled !== week && !MP.dirty) { mReset(); MP.filled = ''; }
+      if (MP.filled && MP.filled !== week) {
+        box.className = 'prefill show';
+        box.innerHTML = `<p>고르신 ${esc(weekText(week))}에는 보내신 사역보고가 없습니다. 지금 칸에는 ${esc(weekText(MP.filled))}에 보내신 내용이 남아 있습니다.</p><button type="button" class="ghost" data-mpf="clear">비우고 새로 쓰기</button>`;
+      } else { box.className = 'prefill'; box.innerHTML = ''; }
+      mLabelSet('사역보고 보내기');
+      return;
+    }
+    if (!MP.dirty && MP.skip !== week && MP.filled !== week) return mFill();
+    mLabelSet('다시 보내기(수정)');
+    box.className = 'prefill show';
+    box.innerHTML = MP.filled === week
+      ? `<p>📨 ${esc(weekText(week))}에 보내신 사역보고를 불러왔습니다(보낸 시각 ${esc(w.latest.submittedAt || '기록 없음')}).</p><p class="pfh">고쳐서 [다시 보내기(수정)]를 누르시면 고친 보고로 받고, 처음 보낸 것도 지난 보고에 남습니다.</p>${signLine(w.signoff)}<button type="button" class="ghost" data-mpf="clear">지우고 새로 쓰기</button>`
+      : `<p>📨 ${esc(weekText(week))}에는 이미 보내신 사역보고가 있습니다(보낸 시각 ${esc(w.latest.submittedAt || '기록 없음')}). 지금 칸은 그 보고와 다른 내용입니다.</p>${signLine(w.signoff)}<button type="button" class="ghost" data-mpf="load">보낸 내용 불러오기</button>`;
+  }
+  function mFill() {
+    const week = val('m_sunday'), w = mWeek(week);
+    if (!w) return mShow();
+    const v = w.latest;
+    mReset();
+    Object.keys(M_IDS).forEach(id => { $(id).value = v[M_IDS[id]] || ''; });
+    $('m_approve').checked = !!v.needsApproval;
+    if (!$('m_dept').readOnly && v.dept) $('m_dept').value = v.dept;
+    MP.filled = week; MP.skip = ''; MP.dirty = false;
+    clearP('ministry'); $('m_draft').classList.remove('show');
+    mShow();
+  }
+  function mLoad() {
+    const id = ++MP.req;
+    google.script.run
+      .withSuccessHandler(d => { if (id !== MP.req || !d || !Array.isArray(d.ministry)) return; MP.hist = d; mLastSign(); mShow(); })
+      .withFailureHandler(() => {})   // 못 받으면 지금처럼 빈 칸에서 쓴다
+      .getPastorHistory(REP.k);
+  }
+  const mTouch = e => { if (e.target.id !== 'm_sunday') MP.dirty = true; };
+  $('p-ministry').addEventListener('input', mTouch);
+  $('p-ministry').addEventListener('change', mTouch);
+  $('m_sunday').addEventListener('change', () => mShow());
+  $('m_prefill').addEventListener('click', e => {
+    const b = e.target.closest('[data-mpf]');
+    if (!b) return;
+    if (b.dataset.mpf === 'load') return mFill();
+    mReset(); clearP('ministry'); $('m_draft').classList.remove('show');
+    MP.skip = val('m_sunday'); MP.filled = ''; MP.dirty = false;
+    mShow();
+  });
+  mLoad();
+
   const fail = (box, t, focusId) => { box.className = 'msg err'; box.textContent = t; if (focusId && $(focusId)) { $(focusId).scrollIntoView({ block: 'center' }); $(focusId).focus({ preventScroll: true }); } };
   $('v_send').addEventListener('click', () => {
     if (S.sendingV) return;
@@ -878,6 +951,7 @@ function startPastor() {
       .withSuccessHandler(r => {
         clearP('ministry'); $('m_draft').classList.remove('show'); S.hist = false;
         S.sendingM = false; S.mLabel = '다시 보내기(수정)'; btn.disabled = false; btn.textContent = S.mLabel;
+        MP.filled = val('m_sunday'); MP.skip = ''; MP.dirty = false; mLoad();   // v22
         msg.className = 'msg ok'; msg.innerHTML = '🎉 ' + esc(r) + '<button type="button" class="ghost" data-pgo="phist">📚 지난 보고에서 확인하기</button>';
       })
       .withFailureHandler(e => { S.sendingM = false; btn.disabled = false; btn.textContent = S.mLabel; fail(msg, (e && e.message) || '보내지 못했습니다. 잠시 후 다시 눌러 주세요. 쓰신 글은 그대로 있습니다.'); })
@@ -982,8 +1056,10 @@ if (!REP) {
     ${textCard('newcomer', '🐣', '새 친구', '', '', true)}`;
   app.innerHTML = head + `
     <section id="p-report" role="tabpanel" aria-labelledby="tab-report">
+      <div class="lastsign" id="lastsign" aria-live="polite"></div>
       <div class="draft" id="draft" role="status"><span>📝 쓰시던 내용을 다시 불러왔습니다.</span><br><button type="button" class="ghost" id="draft-clear">지우고 새로 쓰기</button></div>
       <div class="card"><label class="t" for="sunday">${icon('📅')}보고하는 주일</label><input type="date" id="sunday" value="${lastSunday()}"></div>
+      <div class="prefill" id="prefill" role="status"></div>
       ${isDept ? deptBody : youth ? youthBody : zoneBody}
       <button class="send" id="send">보고 보내기</button>
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
@@ -1062,6 +1138,181 @@ if (!REP) {
   formEl().addEventListener('change', saveDraft);
   document.getElementById('draft-clear').addEventListener('click', () => { clearDraft(); location.reload(); });
 
+  // ───── v22 (형님 TG 277466031 나·다) ─────
+  // 나: 맨 위에 지난 보고(가장 최근에 보낸 주일)의 담임목사 확인 한 줄 — 확인 전이면 아무것도 보이지 않는다.
+  // 다: 이미 보낸 주일을 고르면 그 주에 마지막으로 보낸 내용으로 칸을 채운다. 보낸 내용은 [지난 보고]와 같은 서버 답
+  //     (getMyHistory — 이 구역·부서 것만)에서만 가져오고, 이 휴대폰에 따로 저장하지 않는다. 채우기는 이벤트를 보내지 않는다
+  //     (사용자가 만진 것으로 세지 않음). 다시 보내면 지금처럼 새 줄(수정됨 + 처음 보낸 것도 남음).
+  const PF = { hist: null, filled: '', skip: '', dirty: document.getElementById('draft').classList.contains('show'), req: 0 };
+  const pfVal = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  const pfDuty = youth ? (REP.duty || '') : '';
+  const noReason = s => s === '사유 미기재' ? '' : String(s || '');
+  // 청년 서기·회장 링크는 자기 부분이 있는 가장 늦은 보고를, 함께 쓰는 링크는 두 부분을 각각 가장 늦은 보고에서 쓴다.
+  function sentFor(w) {
+    if (!w || !w.latest) return null;
+    if (!youth) return { att: w.latest, min: w.latest, at: w.latest.submittedAt };
+    const all = [w.latest].concat(w.earlier || []);
+    const att = all.find(v => v.part !== '사역') || null, min = all.find(v => v.part !== '출석') || null;
+    const mine = pfDuty === '출석' ? att : pfDuty === '사역' ? min : (att || min);
+    if (!mine) return null;
+    return { att: pfDuty === '사역' ? null : att, min: pfDuty === '출석' ? null : min, at: mine.submittedAt };
+  }
+  const pfWeek = s => PF.hist ? PF.hist.weeks.find(w => w.week === s) || null : null;
+  // 보낸 보고 → 임시 저장과 같은 모양(values · checks · extra) + 알림(notes). 지금 명단에 없는 이름은 알림으로 보인다.
+  function draftFromSent(s) {
+    const d = { values: {}, checks: {}, extra: [], notes: [], photos: 0 }, away = [];
+    const has = id => !!document.getElementById(id);
+    const texts = (ids, src) => { if (src) ids.forEach(id => { if (has(id) && src[id]) d.values[id] = String(src[id]); }); };
+    const freeText = list => (list || []).map(a => a.name === '(직접 기재)' ? noReason(a.reason) : a.name + (noReason(a.reason) ? ' - ' + noReason(a.reason) : '')).filter(Boolean).join('\n');
+    if (isDept) {
+      const r = s.att;
+      const roll = (id, names, att, absent, word) => {
+        if (!has(id + '_card')) return;
+        if (!names.length) {
+          if (att && att.present != null) d.values[id + '_n'] = String(att.present);
+          const t = freeText(absent); if (t) d.values[id + '_txt'] = t;
+          return;
+        }
+        const why = new Map((absent || []).map(x => [x.name, noReason(x.reason)]));
+        names.forEach((n, i) => { if (why.has(n)) { d.checks[`${id}_a${i}`] = true; if (why.get(n)) d.values[`${id}_w${i}`] = why.get(n); } });
+        (absent || []).forEach(x => { if (x.name !== '(직접 기재)' && !names.includes(x.name)) away.push(x.name); });
+        const rest = names.map((_, i) => i).filter(i => !why.has(names[i])), sent = att ? att.present : null, sentTotal = att ? att.total : null;
+        // R1 m1: 부서 줄에는 출석 이름이 없다 — 보낸 때 명단 수(total)가 지금 명단 수와 같고 출석 수도 맞을 때만 [출석]을 채운다(명단이 바뀌었으면 짐작하지 않음).
+        if (sent != null && sent === rest.length && sentTotal === names.length) rest.forEach(i => { d.checks[`${id}_p${i}`] = true; });
+        else if (rest.length) d.notes.push(sentTotal != null && sentTotal !== names.length
+          ? `${word}: 보낸 뒤에 명단이 바뀌어(그때 ${sentTotal}명 · 지금 ${names.length}명) [출석]은 다시 골라 주세요.`
+          : `${word}: 보내신 출석 ${sent == null ? '—' : sent}명과 지금 명단이 달라 [출석]은 다시 골라 주세요.`);
+      };
+      roll('m', members, r.attendance, r.absent, noTeacher ? '청년 출석' : '아이들 출석');
+      if (!noTeacher) roll('t', teachers, r.teachers, r.teacherAbsent, '교사 출석');
+      texts(['event', 'plan', 'teacherState', 'teacherZoneNote', 'prayer', 'note', 'newcomer'], r);
+      d.photos = (r.photos || []).length;
+    } else if (youth) {
+      const t = s.att;
+      if (t && has('y_card')) {
+        if (members.length) {
+          const why = new Map();
+          (t.absent || []).concat((t.meeting && t.meeting.absent) || []).forEach(x => { if (noReason(x.reason) && !why.has(x.name)) why.set(x.name, noReason(x.reason)); });
+          const am = t.presentNames || [], gm = (t.meeting && t.meeting.presentNames) || [];
+          members.forEach((n, i) => { if (am.includes(n)) d.checks[`y_m${i}`] = true; if (gm.includes(n)) d.checks[`y_g${i}`] = true; if (why.get(n)) d.values[`y_w${i}`] = why.get(n); });
+          am.concat(gm).forEach(n => { if (!members.includes(n) && !away.includes(n)) away.push(n); });
+          if (t.meeting && t.meeting.presentNames == null) d.notes.push('예전 방식으로 보낸 보고라 청년모임 체크는 비어 있습니다. 다시 체크해 주세요.');
+        } else {
+          if (t.attendance && t.attendance.present != null) d.values.y_n = String(t.attendance.present);
+          if (t.meeting && t.meeting.attendance && t.meeting.attendance.present != null) d.values.y_mn = String(t.meeting.attendance.present);
+          const ft = freeText(t.absent); if (ft) d.values.y_txt = ft;
+        }
+      }
+      texts(['progress', 'note', 'suggest'], s.min);
+    } else if (adult) {
+      const r = s.att;
+      if (members.length) {
+        const am = r.presentNames || [], gm = r.zoneMeeting ? r.zoneMeeting.presentNames || [] : [], why = new Map((r.zoneNotes || []).map(x => [x.name, x.reason]));
+        members.forEach((n, i) => { if (am.includes(n)) d.checks[`y_m${i}`] = true; if (gm.includes(n)) d.checks[`y_g${i}`] = true; if (why.get(n)) d.values[`y_w${i}`] = why.get(n); });
+        am.concat(gm).forEach(n => { if (!members.includes(n) && !away.includes(n)) away.push(n); });
+        if (!r.zoneMeeting) d.notes.push('예전 방식으로 보낸 보고라 구역모임 체크는 비어 있습니다. 다시 체크해 주세요.');
+      }
+      texts(['progress', 'note', 'suggest'], r);
+    } else {
+      const r = s.att;
+      if (members.length) {
+        const why = new Map((r.absent || []).map(x => [x.name, noReason(x.reason)])), pn = r.presentNames || [];
+        let unset = 0;
+        members.forEach((n, i) => { if (pn.includes(n)) d.checks[`z_p${i}`] = true; else if (why.has(n)) { d.checks[`z_a${i}`] = true; if (why.get(n)) d.values[`z_w${i}`] = why.get(n); } else unset++; });
+        pn.concat((r.absent || []).map(x => x.name)).forEach(n => { if (n !== '(직접 기재)' && !members.includes(n) && !away.includes(n)) away.push(n); });
+        if (unset) d.notes.push(`보내신 보고에 없던 ${unset}분은 [출석]·[결석]을 다시 골라 주세요.`);
+      } else {
+        d.extra = (r.absent || []).map(x => [x.name === '(직접 기재)' ? '' : x.name, noReason(x.reason)]).filter(x => x[0] || x[1]);
+      }
+      texts(['progress', 'note', 'suggest'], r);
+    }
+    if (away.length) d.notes.push('지금 명단에 없는 분(보내신 보고에는 있었습니다): ' + away.join(', '));
+    return d;
+  }
+  function resetForm() {
+    const f = formEl();
+    f.querySelectorAll('textarea,input[type=text],input[type=number],input.reason').forEach(el => { if (!el.closest('.addbox')) el.value = ''; });
+    f.querySelectorAll('input[type=checkbox],input[type=radio]').forEach(el => { if (el.id !== 'keepph') el.checked = false; });
+    f.querySelectorAll('.unset').forEach(el => el.classList.remove('unset'));
+    document.querySelectorAll('#za_extra .xrow').forEach(r => r.remove());
+    if (addExtraRow && document.getElementById('za_add')) addExtraRow();
+    if (isDept) { photos = []; photoGen++; photoNote = ''; const ph = document.getElementById('ph'); if (ph) ph.value = ''; renderPhotos(); }
+    Object.keys(REPAINT).forEach(k => REPAINT[k]());
+    zeroOk = '';
+  }
+  function fillForm(d) {
+    resetForm();
+    Object.keys(d.values).forEach(id => { const el = document.getElementById(id); if (el && el.type !== 'file') el.value = d.values[id]; });
+    Object.keys(d.checks).forEach(id => { const el = document.getElementById(id); if (el) el.checked = true; });
+    if (d.extra.length && addExtraRow) { document.querySelectorAll('#za_extra .xrow').forEach(r => r.remove()); d.extra.forEach(([nm, rs]) => addExtraRow(nm, rs)); }
+    Object.keys(REPAINT).forEach(k => REPAINT[k]());
+  }
+  function pfLabel(t) {
+    sendLabel = t;
+    const b = document.getElementById('send');
+    if (b && !sending && !photosPending()) b.textContent = t;
+  }
+  function showLastSign() {
+    const box = document.getElementById('lastsign');
+    const w = PF.hist ? PF.hist.weeks.find(x => sentFor(x)) : null, s = w && w.signoff;
+    if (!s) { box.innerHTML = ''; return; }
+    const no = s.action === '반려';
+    box.innerHTML = `<p class="sign ${no ? 'no' : 'ok'}">📌 지난 보고(${esc(weekText(w.week))}) — 담임목사 ${esc(s.action)} ${no ? '✗' : '✓'} ${esc(signDay(s.at))}${s.memo ? `<br><span class="memo">${esc(s.memo)}</span>` : ''}${s.stale ? '<br><span class="soft">확인한 뒤에 고쳐 보내신 내용은 아직 확인 전입니다.</span>' : ''}</p>`;
+  }
+  function keepHtml(s, on) {   // R1 n1: 불러오지 않은 칸(쓰던 글·임시 저장)에는 꺼진 채로 — 새로 쓴 글에 지난 사진이 저절로 붙지 않게
+    const n = isDept && s.att ? (s.att.photos || []).length : 0;
+    return n ? `<label class="row"><input type="checkbox" id="keepph"${on ? ' checked' : ''}><span class="nm">지난번에 보낸 사진 ${n}장 그대로 함께 보내기</span></label><p class="pfh">새 사진을 고르시면 새 사진만 갑니다.</p>` : '';
+  }
+  function showWeek() {
+    const box = document.getElementById('prefill'), week = pfVal('sunday'), w = pfWeek(week), s = sentFor(w);
+    if (!s) {
+      if (PF.filled && PF.filled !== week && !PF.dirty) { resetForm(); PF.filled = ''; }
+      if (PF.filled && PF.filled !== week) {
+        box.className = 'prefill show';
+        box.innerHTML = `<p>고르신 ${esc(weekText(week))}에는 보내신 보고가 없습니다. 지금 칸에는 ${esc(weekText(PF.filled))}에 보내신 내용이 남아 있습니다.</p><button type="button" class="ghost" data-pf="clear">비우고 새로 쓰기</button>`;
+      } else { box.className = 'prefill'; box.innerHTML = ''; }
+      pfLabel('보고 보내기');
+      return;
+    }
+    if (!PF.dirty && PF.skip !== week && PF.filled !== week) return pfFill();
+    pfLabel('다시 보내기(수정)');
+    box.className = 'prefill show';
+    box.innerHTML = PF.filled === week
+      ? `<p>📨 ${esc(weekText(week))}에 보내신 보고를 불러왔습니다(보낸 시각 ${esc(s.at || '기록 없음')}).</p><p class="pfh">고쳐서 [다시 보내기(수정)]를 누르시면 고친 보고로 받고, 처음 보낸 것도 지난 보고에 남습니다.</p>${PF.notes.length ? `<ul>${PF.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}${signLine(w.signoff)}${keepHtml(s, true)}<button type="button" class="ghost" data-pf="clear">지우고 새로 쓰기</button>`
+      : `<p>📨 ${esc(weekText(week))}에는 이미 보내신 보고가 있습니다(보낸 시각 ${esc(s.at || '기록 없음')}). 지금 칸은 그 보고와 다른 내용입니다.</p>${signLine(w.signoff)}${keepHtml(s, false)}<button type="button" class="ghost" data-pf="load">보낸 내용 불러오기</button>`;
+  }
+  function pfFill() {
+    const week = pfVal('sunday'), s = sentFor(pfWeek(week));
+    if (!s) return showWeek();
+    const d = draftFromSent(s);
+    fillForm(d);
+    PF.filled = week; PF.skip = ''; PF.dirty = false; PF.notes = d.notes;
+    clearDraft(); document.getElementById('draft').classList.remove('show');
+    showWeek();
+  }
+  function loadPF() {
+    const id = ++PF.req;
+    google.script.run
+      .withSuccessHandler(d => { if (id !== PF.req || !d || !Array.isArray(d.weeks)) return; PF.hist = d; showLastSign(); showWeek(); })
+      .withFailureHandler(() => {})   // 못 받으면 지금처럼 빈 칸에서 쓴다(한 줄·채우기만 없음)
+      .getMyHistory(REP.k);
+  }
+  PF.notes = [];
+  const pfTouch = e => { if (e.target.id !== 'sunday' && e.target.id !== 'keepph' && !e.target.closest('.addbox')) PF.dirty = true; };
+  formEl().addEventListener('input', pfTouch);
+  formEl().addEventListener('change', pfTouch);
+  document.getElementById('sunday').addEventListener('change', () => showWeek());
+  document.getElementById('prefill').addEventListener('click', e => {
+    const b = e.target.closest('[data-pf]');
+    if (!b) return;
+    if (b.dataset.pf === 'load') return pfFill();
+    resetForm(); clearDraft(); document.getElementById('draft').classList.remove('show');
+    PF.skip = pfVal('sunday'); PF.filled = ''; PF.dirty = false; PF.notes = [];
+    showWeek();
+  });
+  function afterSendPF() { PF.filled = pfVal('sunday'); PF.skip = ''; PF.dirty = false; loadPF(); }
+  loadPF();
+
   TABS.forEach((t, i) => {
     const b = document.getElementById('tab-' + t);
     b.addEventListener('click', () => pickTab(t));
@@ -1131,6 +1382,8 @@ if (!REP) {
         prayer: val('prayer'), note: val('note'), newcomer: val('newcomer'), next: val('next'),
         event: val('event'), plan: val('plan'), teacherState: val('teacherState'), suggest: val('suggest'), teacherZoneNote: val('teacherZoneNote'),
         photos: photos.filter(x => x.status === 'ok').map(x => ({ name: x.name, type: x.type, data: x.data })) };
+      // v22: 불러온 보고를 고쳐 보낼 때 새 사진이 없으면 지난번 사진을 잇는다(서버가 이 부서의 그 주일 줄에서 찾는다).
+      if (!p.photos.length && document.getElementById('keepph') && document.getElementById('keepph').checked) p.keepPhotos = true;
     } else if (adult) {
       p = { k: REP.k, sunday: val('sunday'), zoneAttendance, progress: val('progress'), note: val('note'), suggest: val('suggest') };
     } else if (!youth) {   // v15: 청년 보고는 아래에서 따로 싣는다
@@ -1150,6 +1403,7 @@ if (!REP) {
         msg.className = 'msg ok'; msg.innerHTML = '🎉 ' + esc(r) + '<button type="button" class="ghost" data-go="history">📚 지난 보고에서 확인하기</button>';
         sending = false; sendLabel = '다시 보내기(수정)';
         btn.textContent = sendLabel; btn.disabled = false;
+        afterSendPF();   // v22: 방금 보낸 주일은 '불러온 보고' 상태로(지난 보고 한 줄·확인 표시도 새로)
       })
       // 보내지 못하면 쓰신 글·고른 사진은 그대로 둔다(임시 저장도 지우지 않는다) — 다시 누르면 된다.
       .withFailureHandler(e => { msg.className = 'msg err'; msg.textContent = (e && e.message) || '보내지 못했습니다. 잠시 후 다시 눌러 주세요.'; sending = false; btn.textContent = sendLabel; btn.disabled = false; })
