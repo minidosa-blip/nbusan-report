@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>북부산성결교회 주간 목양 보고</title>
+<!-- v27 (형님 TG 277466252): 카드의 결석 칸 제목에 어느 자리 결석인지 적는다(주일예배/구역모임/오전예배/교사). 결석 이름은 모든 칸에서 같은 굵기·같은 줄 모양이고, 사유는 적어 주신 것만 보인다. 구역 카드에 주일예배·구역모임에 출석한 분 이름을 더한다. 위쪽 '결석하신 분과 사유' 모음과 2주 연속 결석·장결자 목록도 사유는 적어 주신 것만 보이고, 모음의 이름 묶음마다 어느 자리 결석인지 적는다. '모두 출석'과 '결석 0명'은 명단 수와 출석 수가 같을 때만 쓰고, 아니면 '결석 이름 기록 없음'. 다른 칸은 그대로. -->
 <!-- v24 (v19 배포 묶음 · 형님 TG 277465150 · 277465910): 부목사 보고 칸을 더한다 — 열람자 시트 4번째 칸이 있는 분만 위 바로 가기에 [부목사 보고]가 생기고 맨 아래에 이 주일 사역보고·최근 12주 심방·성도별 심방·다음 연락 예정이 나온다. 형님은 두 분 모두, 부목사님은 본인 것만. 그 칸이 빈 열람자에게는 v23과 같은 화면. -->
 <!-- v16 (형님 11/09 12:5x 바로잡음 두 번): 최근 12주 출석률의 부서 고르기를 예전 그대로 되살린다(처음엔 교육부서 합계, 부서를 고르면 그 부서 선이 함께). 옆의 '함께 볼 부서' 글자만 없앤다. 주마다 늘어놓은 숫자 줄과 어려운 설명은 v15대로 없앤 채. -->
 <!-- v22 (형님 11/29): 청년부 카드·210구역 자리·교육부서 출석 현황에 오전예배와 청년모임 출석을 따로 보인다. 청년모임은 새 보고면 이름 체크(못 온 분과 이유), 예전 보고면 숫자만. 임원별 링크로 나뉘어 들어온 주는 '출석 체크: 누구 · 청년모임·특이사항: 누구'를 보인다. 교육부서 합계 숫자는 예전처럼 오전예배 값. 다른 카드는 그대로. -->
@@ -48,6 +49,7 @@ a.st-row:after{content:'›';color:var(--soft);font-weight:700;margin-left:2px}
 .fields{display:grid;gap:8px}.field{padding:10px 12px;background:var(--field);border:1px solid var(--line);border-radius:10px;min-width:0}.field p{white-space:pre-wrap;margin:0}
 .nums{display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;margin:0 0 10px}.nums span b{font-size:1.15rem}
 .blank{color:var(--soft);font-size:1rem;margin:10px 0 0}
+.field .names{white-space:normal;color:var(--soft)}.names .who{font-weight:800;color:var(--ink)}
 .photos{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.photos a{width:100px;font-size:1rem;color:var(--accink)}.photos img{display:block;width:100px;height:76px;object-fit:cover;border-radius:8px;background:var(--bg)}a{color:var(--accink)}
 svg{display:block;width:100%;height:auto;color:var(--ink)}svg text{fill:currentColor;font-family:inherit;font-size:12px}.axis{stroke:var(--line);stroke-width:1}.bar-member{fill:var(--acc)}.bar-teacher{fill:var(--bar2)}.series-overall{stroke:var(--acc)}.series-unit{stroke:var(--bar2)}
 .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:1rem;color:var(--soft);margin:8px 0}.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;background:var(--acc);border-radius:3px;vertical-align:-1px}.legend .teacher,.legend .unit-line{background:var(--bar2)}
@@ -150,14 +152,29 @@ function meetNums(r) {
 function meetAbsent(r) {
   const m = r.meeting;
   if (!m || m.legacy || r.attendancePending) return '';
-  return m.absent.length ? `<div class="field"><h4>청년모임 결석 ${m.absent.length}명</h4><ul class="list">${absentLines(m.absent)}</ul></div>` : `<div class="field"><h4>청년모임 결석</h4><p>모두 출석</p></div>`;
+  return absentBox('청년모임', m.attendance, m.absent);
 }
 function byLine(r) {
   if (!r.attendanceBy && !r.ministryBy) return '';
   const one = (label, b) => `${label}: ${b ? esc(b.who || '보고자') + (b.at ? ' (' + esc(b.at) + ')' : '') : '아직 안 보냄'}`;
   return `<p class="hint">${one('출석 체크', r.attendanceBy)} · ${one('청년모임·특이사항', r.ministryBy)}</p>`;
 }
-const absentLines = list => (list || []).map(a => `<li><span class="who">${esc(a.name)}</span> <span class="meta">· ${esc(a.reason || '사유 미기재')}</span></li>`).join('');
+// v27: 결석·출석 이름은 모두 아래 함수로 그린다(카드, 위쪽 결석 모음). 서버는 빈 사유를 '사유 미기재'로 채워 보내므로 그 글은 사유로 보지 않는다.
+const wrote = s => { const t = String(s || '').trim(); return t === '사유 미기재' ? '' : t; };
+const cardLines = list => (list || []).map(a => `<li><span class="who">${esc(a.name)}</span>${wrote(a.reason) ? ` <span class="meta">· ${esc(wrote(a.reason))}</span>` : ''}</li>`).join('');
+// 결석 이름이 비어 있어도 모두 나온 것은 아닐 수 있다(숫자만 보낸 보고). 명단 수와 출석 수가 같을 때만 0명·모두 출석이라고 쓴다.
+const allCame = a => !!a && a.total != null && a.total > 0 && a.present === a.total;
+const absentNum = (att, list) => list.length || allCame(att) ? list.length : '—';
+const absentBox = (label, att, list) => list.length || allCame(att) ? `<div class="field"><h4>${esc(label)} 결석 ${list.length}명</h4>${list.length ? `<ul class="list">${cardLines(list)}</ul>` : '<p>모두 출석</p>'}</div>`
+  : `<div class="field"><h4>${esc(label)} 결석</h4><p>결석 이름 기록 없음</p></div>`;
+const absentWord = r => r.derived ? '교사' : r.youth ? '오전예배' : r.kind === '부서' ? '학생' : '주일예배';
+// 출석한 분 이름: 줄을 나누지 않고 이어 쓴다. 이름 기록이 없으면 그렇다고 적고, 숫자와 이름 수가 다르면 기록된 이름 수를 함께 적는다(지어내지 않는다).
+function presentBox(label, count, names) {
+  const list = names || [];
+  const body = list.length ? `<p class="names">${list.map(x => `<span class="who">${esc(x)}</span>`).join(', ')}${count != null && count !== list.length ? ` (이름 기록 ${list.length}명)` : ''}</p>`
+    : `<p>${count === 0 ? '출석한 분 없음' : '이름 기록 없음'}</p>`;
+  return `<div class="field"><h4>${esc(label)} 출석${count == null ? '' : ` ${count}명`}</h4>${body}</div>`;
+}
 // 칸 하나. 비어 있으면 빈 문자열을 돌려주고, 카드 아래 '적지 않은 칸'에 이름만 모은다.
 function field(label, text, blanks) {
   if (!String(text || '').trim()) { blanks.push(label); return ''; }
@@ -185,29 +202,30 @@ function signBox(type, x) {
 }
 function zoneCard(r) {
   const blanks = [];
-  const absent = r.absent.length ? `<div class="field"><h4>결석 ${r.absent.length}명</h4><ul class="list">${absentLines(r.absent)}</ul></div>` : `<div class="field"><h4>결석</h4><p>모두 출석</p></div>`;
+  const absent = absentBox(absentWord(r), r.attendance, r.absent);
   const n = v => v == null ? '—' : v;
   if (r.derived && r.youth) {
     // v20: 210구역 — 청년부 보고로 채운 자리. 자세한 내용은 청년부 카드에.
     const a = r.attendance || {};
     const src = current.units.find(u => u.kind === '부서' && u.name === r.from);
     return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}${leaderOf(r)}</h3><span class="head-right">${stateTag(true)}</span></div>${fromLine(r)}
-      <p class="nums">${r.attendancePending ? '' : `<span>오전예배 출석 <b>${n(a.present)}</b>명</span><span>결석 <b>${r.absent.length}</b>명</span>${a.total == null ? '' : `<span class="soft">명단 ${a.total}명</span>`}`}${r.meeting || r.attendancePending ? meetNums(r) : ''}</p>
+      <p class="nums">${r.attendancePending ? '' : `<span>오전예배 출석 <b>${n(a.present)}</b>명</span><span>결석 <b>${absentNum(r.attendance, r.absent)}</b>명</span>${a.total == null ? '' : `<span class="soft">명단 ${a.total}명</span>`}`}${r.meeting || r.attendancePending ? meetNums(r) : ''}</p>
       ${src ? `<p class="hint">청년모임 결석·한 일·특이사항은 <a href="#${anchor(src)}">${esc(r.from)} 카드</a>에 있습니다.</p>` : ''}</article>`;
   }
   if (r.derived) {
     // v11: 교사구역 — 짝 교육부서 보고의 교사 출석·교사 결석·교사구역 나눔
     const a = r.attendance || {};
     return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}${leaderOf(r)}</h3><span class="head-right">${stateTag(true)}</span></div>${fromLine(r)}
-      <p class="nums"><span>교사 출석 <b>${n(a.present)}</b> / ${n(a.total)}명</span><span>결석 <b>${r.absent.length}</b>명</span></p>
+      <p class="nums"><span>교사 출석 <b>${n(a.present)}</b> / ${n(a.total)}명</span><span>결석 <b>${absentNum(r.attendance, r.absent)}</b>명</span></p>
       <div class="fields">${absent}${field('교사구역 나눔·기도제목', r.note, blanks)}</div>${blankLine(blanks)}</article>`;
   }
   const adult = r.kind === '구역' && !r.youth && !r.derived && !['207구역','208구역','209구역'].includes(r.name);
   const zm = r.zoneMeeting;
-  const zoneMeeting = adult ? (zm ? `<div class="field"><h4>구역모임 결석 ${zm.absent.length}명</h4>${zm.absent.length ? `<ul class="list">${zm.absent.map(p => `<li>${esc(p.name)}</li>`).join('')}</ul>` : '<p>모두 출석</p>'}</div>${(r.zoneNotes || []).length ? `<div class="field"><h4>구역원 비고</h4><ul class="list">${absentLines(r.zoneNotes)}</ul></div>` : ''}` : '<p class="hint">예전 보고 · 구역모임 기록 없음</p>') : '';
-  const body = absent + zoneMeeting + (r.youth ? meetAbsent(r) : '') + field(r.youth ? YOUTH_MEETING : '진행사항', r.progress, blanks) + field('특이사항', r.note, blanks) + field('건의사항', r.suggest, blanks);
+  const zoneMeeting = adult ? (zm ? `${presentBox('구역모임', zm.attendance.present, zm.presentNames)}${absentBox('구역모임', zm.attendance, zm.absent)}${(r.zoneNotes || []).length ? `<div class="field"><h4>구역원 비고</h4><ul class="list">${cardLines(r.zoneNotes)}</ul></div>` : ''}` : '<p class="hint">예전 보고 · 구역모임 기록 없음</p>') : '';
+  const present = adult ? presentBox('주일예배', r.attendance ? r.attendance.present : null, r.presentNames) : '';   // v27
+  const body = present + absent + zoneMeeting + (r.youth ? meetAbsent(r) : '') + field(r.youth ? YOUTH_MEETING : '진행사항', r.progress, blanks) + field('특이사항', r.note, blanks) + field('건의사항', r.suggest, blanks);
   const youth = r.youth ? meetNums(r) : '';   // v22
-  const att = r.attendance ? `<p class="nums"><span>${r.youth ? '오전예배 ' : adult ? '주일예배 ' : ''}출석 <b>${n(r.attendance.present)}</b>명</span><span>결석 <b>${r.absent.length}</b>명</span>${r.attendance.total == null ? '' : `<span class="soft">명단 ${r.attendance.total}명</span>`}${youth}${zm ? `<span>구역모임 출석 <b>${n(zm.attendance.present)}</b>명</span>` : ''}</p>` : (youth ? `<p class="nums">${youth}</p>` : '');
+  const att = r.attendance ? `<p class="nums"><span>${r.youth ? '오전예배 ' : '주일예배 '}출석 <b>${n(r.attendance.present)}</b>명</span><span>결석 <b>${absentNum(r.attendance, r.absent)}</b>명</span>${r.attendance.total == null ? '' : `<span class="soft">명단 ${r.attendance.total}명</span>`}${youth}${zm ? `<span>구역모임 출석 <b>${n(zm.attendance.present)}</b>명</span>` : ''}</p>` : (youth ? `<p class="nums">${youth}</p>` : '');
   return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}${leaderOf(r)}</h3><span class="head-right">${stateTag(true)}</span></div>${att}${r.youth ? byLine(r) : ''}<div class="fields">${body}</div>${blankLine(blanks)}${signBox('R', r)}</article>`;
 }
 // v11: 청년부 자리 — 210구역 보고의 오전예배 출석·청년예배 인원·오후 청년모임. 자세한 내용은 210구역 카드에.
@@ -215,7 +233,7 @@ function youthDeptCard(r) {
   const a = r.attendance, blanks = [], n = v => v == null ? '—' : v;
   if (!r.derived) {
     // v20 (형님 11/15): 청년부가 직접 보낸 청년 보고 — 이 카드에 모두.
-    const absent = r.attendancePending ? '' : r.absent.length ? `<div class="field"><h4>오전예배 결석 ${r.absent.length}명</h4><ul class="list">${absentLines(r.absent)}</ul></div>` : `<div class="field"><h4>오전예배 결석</h4><p>모두 출석</p></div>`;
+    const absent = r.attendancePending ? '' : absentBox('오전예배', a, r.absent);
     return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}</h3><span class="head-right">${stateTag(true)}</span></div>
     <p class="nums">${r.attendancePending ? '' : `<span>오전예배 <b>${n(a.present)}</b> / ${n(a.total)}명 · ${pct(a.rate)}</span>`}${meetNums(r)}</p>${byLine(r)}
     <div class="fields">${absent}${meetAbsent(r)}${r.ministryPending ? '<p class="blank">청년모임에서 한 일·특이사항은 아직 들어오지 않았습니다.</p>' : field(YOUTH_MEETING, r.youthMeeting, blanks)}${field('특이사항', r.note, blanks)}${field('건의사항', r.suggest, blanks)}</div>${blankLine(blanks)}${signBox('R', r)}</article>`;
@@ -232,8 +250,7 @@ function deptCard(r) {
   const a = r.attendance, t = r.teachers, blanks = [];
   const n = v => v == null ? '—' : v;
   const nums = `<p class="nums"><span>학생 <b>${n(a.present)}</b> / ${n(a.total)}명 · ${pct(a.rate)}</span>${r.noTeacher ? '<span>교사 없음</span>' : `<span>교사 <b>${n(t.present)}</b> / ${n(t.total)}명 · ${pct(t.rate)}</span>`}</p>`;
-  const abs = (label, list) => list.length ? `<div class="field"><h4>${label} 결석 ${list.length}명</h4><ul class="list">${absentLines(list)}</ul></div>` : `<div class="field"><h4>${label} 결석</h4><p>모두 출석</p></div>`;
-  const body = abs('학생', r.absent) + (r.noTeacher ? '' : abs('교사', r.teacherAbsent || []))
+  const body = absentBox('학생', a, r.absent) + (r.noTeacher ? '' : absentBox('교사', t, r.teacherAbsent || []))
     + field('행사·예배 내용', r.event, blanks) + field('사역 계획·다음 주 일정', joinText(r.plan, r.next), blanks)
     + (r.noTeacher ? '' : field('교사들의 현재 상태', r.teacherState, blanks)) + (r.teacherZone ? field(`교사구역 나눔·기도제목 (${r.teacherZone})`, r.teacherZoneNote, blanks) : '') + field('기도제목', r.prayer, blanks)
     + field('특이사항·건의사항', joinText(r.note, r.suggest), blanks) + field('새 친구', r.newcomer, blanks);
@@ -333,12 +350,13 @@ function render(data) {
     <ul class="list">${added.map(m => `<li><span class="who">${esc(m.name)}</span><span class="tag">${esc(m.unit)} · ${esc(m.role === '학생' ? '아이' : m.role === '교사' ? '선생님' : '구역원')}</span><br><span class="meta">${esc(m.addedOn.slice(5).replace('-', '/').replace(/^0/, ''))} · ${esc(m.by || '보고자')} 님이 넣음</span></li>`).join('')}</ul>
     <p class="hint">구역장·부장이 보고 화면에서 넣은 이름입니다. 잘못 들어간 이름은 구글 시트 '명단' 탭에서 그 줄을 지우시면 됩니다.</p></section>` : '';
 
+  const allKnown = own.every(r => allCame(r.attendance) && (r.kind !== '부서' || r.youth || r.noTeacher || allCame(r.teachers)));   // v27
   const absentUnits = own.filter(r => people(r.absent) + people(r.teacherAbsent));
-  const absent = `<section class="card" id="absent-section"><h2>결석하신 분과 사유 <span class="count">${none ? '보고 전' : absentTotal + '명'}</span></h2>
-    ${none ? '<p class="hint">보고가 들어오면 여기에 모입니다.</p>' : absentUnits.length ? absentUnits.map(r => `<div class="absent-unit"><h3>${esc(r.name)}</h3>${r.kind === '부서' && !r.youth ? `${people(r.absent)?`<p class="group-label">학생</p><ul class="list">${absentLines(r.absent)}</ul>`:''}${people(r.teacherAbsent)?`<p class="group-label">교사</p><ul class="list">${absentLines(r.teacherAbsent)}</ul>`:''}` : `<ul class="list">${absentLines(r.absent)}</ul>`}</div>`).join('') : '<p>보고한 곳 모두 결석이 없습니다.</p>'}
-    <p class="hint">구역 결석은 구역장이 적은 인원입니다. 같은 분이 구역과 부서에 함께 적힐 수 있습니다.</p></section>`;
+  const absent = `<section class="card" id="absent-section"><h2>결석하신 분과 사유 <span class="count">${none ? '보고 전' : absentTotal || allKnown ? absentTotal + '명' : ''}</span></h2>
+    ${none ? '<p class="hint">보고가 들어오면 여기에 모입니다.</p>' : absentUnits.length ? absentUnits.map(r => `<div class="absent-unit"><h3>${esc(r.name)}</h3>${r.kind === '부서' && !r.youth ? `${people(r.absent)?`<p class="group-label">${absentWord(r)} 결석</p><ul class="list">${cardLines(r.absent)}</ul>`:''}${people(r.teacherAbsent)?`<p class="group-label">교사 결석</p><ul class="list">${cardLines(r.teacherAbsent)}</ul>`:''}` : `<p class="group-label">${absentWord(r)} 결석</p><ul class="list">${cardLines(r.absent)}</ul>`}</div>`).join('') : allKnown ? '<p>보고한 곳 모두 결석이 없습니다.</p>' : '<p>결석 이름 기록 없음</p>'}
+    <p class="hint">구역은 주일예배, 청년은 오전예배, 교육부서는 그 부서 학생·교사 결석입니다. 구역모임·청년모임 결석은 넣지 않았고 아래 카드에 있습니다. 구역 결석은 구역장이 적은 인원입니다. 같은 분이 구역과 부서에 함께 적힐 수 있습니다.</p></section>`;
 
-  const watchItem = w => `<li><span class="who">${esc(w.name)}</span><span class="tag${w.weeks >= 3 ? ' hot' : ''}">${w.weeks}주째</span><span class="tag">${esc(w.unit)} · ${esc(w.role)}</span><br><span class="meta">이번 주 사유: ${esc(w.reason || '미기재')}</span></li>`;
+  const watchItem = w => `<li><span class="who">${esc(w.name)}</span><span class="tag${w.weeks >= 3 ? ' hot' : ''}">${w.weeks}주째</span><span class="tag">${esc(w.unit)} · ${esc(w.role)}</span>${wrote(w.reason) ? `<br><span class="meta">이번 주 사유: ${esc(wrote(w.reason))}</span>` : ''}</li>`;
   const watch = `<section class="card" id="watch-section"><h2>2주 이상 연속 결석 <span class="count">${none ? '보고 전' : shortTerm.length + '명'}</span></h2>
     ${none ? '<p class="hint">이 주일 보고가 들어와야 셀 수 있습니다. 지난 주일은 위의 ‹ 전 주 단추로 볼 수 있습니다.</p>' : shortTerm.length ? `<ul class="list">${shortTerm.map(watchItem).join('')}</ul>` : '<p>2~11주 연속 결석하신 분이 없습니다.</p>'}
     <h2 id="long-section" style="margin-top:20px">장결자 · 12주 이상 <span class="count">${none ? '보고 전' : longTerm.length + '명'}</span></h2>
