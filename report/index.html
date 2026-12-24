@@ -9,6 +9,7 @@
 <title>북부산성결교회 보고</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<!-- v22 (형님 TG 277466254): [우리 구역 한눈에]·[지난 보고]에서 결석 칸 제목에 어느 자리 결석인지 적고(주일예배/구역모임/오전예배/청년모임/아이들/선생님), 이름은 모두 같은 굵기·같은 줄 모양, 이유는 적어 주신 것만 보인다. '모두 오셨습니다'와 '결석 0명'은 명단 수와 출석 수가 같을 때만 쓰고, 아니면 '결석 이름 기록 없음'. 구역 보고에는 출석한 분 이름도 보인다. 적는 화면과 보내는 내용은 그대로. -->
 <!-- v19 (형님 TG 277465150 · 277465910): 보고자 시트 종류=부목사 링크는 부목사 보고 화면(심방 보고 · 사역 보고 · 지난 보고)을 연다. 심방은 아무 때나 한 건씩, 사역은 주일마다 맡은 부서(보고자 시트 맡은 일 칸으로 미리 채움). 다른 구역·부서 화면은 v18 그대로. -->
 <!-- v15 (형님 11/29): 청년 보고는 명단 한 줄에 [오전예배] [청년모임] 두 칸을 나란히 두고 한 번에 체크해서 한 번에 보낸다. 청년예배 숫자 칸은 없앤다(청년모임 체크 인원이 그 숫자). 임원별 링크: 서기(맡은 일=출석)는 출석 체크만, 회장(맡은 일=사역)은 청년모임 한 일·특이사항·건의사항만 보인다. 다른 구역·부서 화면은 그대로. 부제는 11/22 실화면대로 '주간목양보고'. -->
 <!-- v9 = v7 + 명단에 새 이름 넣기(형님 11/08 1안). v7 구역장·부장 앱 = v6 + 명단의 모든 이름에 [출석][결석]을 고르는 방식(구역·부서 같음) + 구역·부서·모아보기 한 가지 색 톤(따뜻한 무채색 바탕·흰 카드·강조색 하나). 부서는 색이 아니라 이름표로만 구분한다. 색은 :root 토큰에서만 정한다. 이 파일에는 슬래시-별표 주석을 쓰지 않는다(앱스 스크립트가 지워서 화면이 잘린다). -->
@@ -119,6 +120,7 @@
   .list li{padding:12px 0;border-bottom:1px solid var(--line)}
   .list li:last-child{border-bottom:0}
   .list .why{display:block;color:var(--soft);font-size:1rem}
+  .who{font-weight:700;color:var(--ink)}.meta{color:var(--soft);font-size:1rem}.field .names{white-space:normal;color:var(--soft)}
   .tag{display:inline-block;font-size:1rem;font-weight:700;border-radius:999px;padding:2px 10px;background:var(--skybg);color:var(--sky);margin-left:4px;white-space:nowrap}
   .tag.hot{background:var(--warnbg);color:var(--warn)}
   .tag.edit{background:var(--lemonbg);color:var(--lemon)}
@@ -258,7 +260,7 @@ const youthMeetingHtml = r => {
   const m = r.meeting;
   if (!m) return `<div class="field"><h4>⛪ 청년예배 출석 인원</h4><p>${r.youthWorship == null ? '<span style="color:var(--soft)">적지 않으셨습니다</span>' : r.youthWorship + '명'}</p></div>`;
   if (m.legacy) return `<div class="field"><h4>🌙 청년모임 출석</h4><p>${m.attendance.present == null ? '<span style="color:var(--soft)">적지 않으셨습니다</span>' : m.attendance.present + '명'} <span style="color:var(--soft)">(예전 보고라 이름 기록은 없습니다)</span></p></div>`;
-  return `<div class="field"><h4>🌙 청년모임 출석</h4><p>출석 ${m.attendance.present == null ? '—' : m.attendance.present}명 · 못 옴 ${m.absent.length}명${m.attendance.total == null ? '' : ` (명단 ${m.attendance.total}명)`}</p></div><div class="field"><h4>🧡 청년모임에 못 온 분</h4>${absentListHtml(m.absent, '모두 왔습니다')}</div>`;
+  return `<div class="field"><h4>🌙 청년모임 출석</h4><p>출석 ${m.attendance.present == null ? '—' : m.attendance.present}명 · 결석 ${absentNum(m.attendance, m.absent)}명${m.attendance.total == null ? '' : ` (명단 ${m.attendance.total}명)`}</p></div>${absentBox('🧡 청년모임', m.attendance, m.absent, '모두 왔습니다')}`;
 };
 const PART = { '출석': '출석 체크', '사역': '청년모임·특이사항' };
 const byHtml = r => {
@@ -575,9 +577,25 @@ function deptChart(trend) {
   });
   return s + '</svg>';
 }
-function absentListHtml(list, emptyText) {
-  return list && list.length ? `<ul class="list">${list.map(a => `<li><b>${esc(a.name)}</b><span class="why">${esc(a.reason || '이유를 적지 않으셨습니다')}</span></li>`).join('')}</ul>` : `<p class="hint" style="margin:0">${emptyText}</p>`;
+// v22: 결석·출석 이름은 모두 아래 함수로 그린다(모아보기 카드와 같은 규칙). 서버는 빈 이유를 '사유 미기재'로 채워 보내므로 그 글은 이유로 보지 않는다.
+const wrote = s => { const t = String(s || '').trim(); return t === '사유 미기재' ? '' : t; };
+const personHtml = a => `<span class="who">${esc(a.name)}</span>${wrote(a.reason) ? ` <span class="meta">· ${esc(wrote(a.reason))}</span>` : ''}`;
+const peopleHtml = list => `<ul class="list">${list.map(a => `<li>${personHtml(a)}</li>`).join('')}</ul>`;
+// 결석 이름이 비어 있어도 모두 나온 것은 아닐 수 있다(숫자만 보낸 보고). 명단 수와 출석 수가 같을 때만 0명·모두 왔다고 쓴다.
+const allCame = a => !!a && a.total != null && a.total > 0 && a.present === a.total;
+const absentNum = (att, list) => list.length || allCame(att) ? list.length : '—';
+// [지난 보고] 주일 줄의 결석 수: 아래 칸과 같은 규칙. 부서는 선생님까지 모두 나온 것을 알 때만 0. 선생님 칸이 없는 청년부 예전 보고는 보이는 칸만 센다.
+const weekAbsent = r => r.absent.length + (r.noTeacher ? [] : r.teacherAbsent || []).length || (allCame(r.attendance) && (r.kind !== '부서' || r.youth || r.noTeacher || allCame(r.teachers)) ? 0 : '—');
+const absentBox = (label, att, list, emptyText) => list.length || allCame(att) ? `<div class="field"><h4>${label} 결석 ${list.length}명</h4>${list.length ? peopleHtml(list) : `<p>${emptyText}</p>`}</div>`
+  : `<div class="field"><h4>${label} 결석</h4><p>결석 이름 기록 없음</p></div>`;
+// 출석한 분 이름: 줄을 나누지 않고 이어 쓴다. 이름 기록이 없으면 그렇다고 적고, 숫자와 이름 수가 다르면 기록된 이름 수를 함께 적는다(지어내지 않는다).
+function presentBox(label, att, names) {
+  const list = names || [], count = att ? att.present : null, total = att ? att.total : null;
+  const body = list.length ? `<p class="names">${list.map(x => `<span class="who">${esc(x)}</span>`).join(', ')}${count != null && count !== list.length ? ` (이름 기록 ${list.length}명)` : ''}</p>`
+    : `<p>${count === 0 ? '출석한 분 없음' : '이름 기록 없음'}</p>`;
+  return `<div class="field"><h4>${label} 출석${count == null ? '' : ` ${count}명`}${total == null ? '' : ` (명단 ${total}명)`}</h4>${body}</div>`;
 }
+const kidsWord = r => r.noTeacher ? '청년' : '아이들';
 function fieldHtml(label, text) { return `<div class="field"><h4>${label}</h4><p>${text ? esc(text) : '<span style="color:var(--soft)">적지 않으셨습니다</span>'}</p></div>`; }
 function photosHtml(photos) {
   return photos && photos.length ? `<div class="photos">${photos.map((p, i) => `<a href="${esc(p.url)}" target="_blank" rel="noreferrer"><img src="${esc(p.thumbnail)}" alt="보고 사진 ${i + 1}" loading="lazy" referrerpolicy="no-referrer">사진 ${i + 1} 크게 보기</a>`).join('')}</div>` : '';
@@ -586,22 +604,31 @@ function sharedHtml(list) {
   if (!list || !list.length) return '';
   const val = (k, v) => {
     if (k === 'reported') return v ? '보고했습니다' : '아직 보고 전입니다';
-    if (k === 'absentCount') return `결석 ${v}명`;
     if (k === 'attendance' || k === 'teachers') return `${v.present == null ? '—' : v.present} / ${v.total == null ? '—' : v.total}명 · ${pct(v.rate)}`;
-    if (k === 'absent' || k === 'teacherAbsent') return v.length ? v.map(a => a.name + ' · ' + (a.reason || '이유 미기재')).join('\n') : '없음';
     if (k === 'photos') return v.length + '장';
     return v || '적지 않음';
   };
-  const NAME = Object.assign({}, FIELD, { reported: '📮 이번 주 보고', absentCount: '🧡 결석', attendance: '🧒 학생 출석', teachers: '🍎 교사 출석', absent: '🧡 결석자', teacherAbsent: '🧡 교사 결석자', photos: '📷 사진' });
+  const NAME = Object.assign({}, FIELD, { reported: '📮 이번 주 보고', teachers: '🍎 교사 출석', photos: '📷 사진' });
+  // v22: 이웃의 결석자도 어느 자리 결석인지 적고 같은 줄 모양으로 보인다.
+  const place = u => u.name === '210구역' ? '오전예배' : u.name === '청년부' ? '청년' : u.kind === '부서' ? '학생' : '주일예배';
+  const line = (u, k) => {
+    const v = u.fields[k], f = u.fields, all = allCame(f.attendance) && (u.kind !== '부서' || (u.name === '청년부' && !f.teachers) || allCame(f.teachers));
+    if (k === 'absentCount' && !v && !all) return `🧡 ${u.kind === '부서' ? '' : place(u) + ': '}결석 이름 기록 없음`;
+    if ((k === 'absent' || k === 'teacherAbsent') && !v.length && !allCame(k === 'absent' ? f.attendance : f.teachers)) return `🧡 ${k === 'absent' ? place(u) : '교사'}: 결석 이름 기록 없음`;
+    if (k === 'absent' || k === 'teacherAbsent') return `🧡 ${k === 'absent' ? place(u) : '교사'} 결석 ${v.length}명${v.length ? '\n' + v.map(personHtml).join('\n') : ''}`;
+    if (k === 'absentCount') return `🧡 ${u.kind === '부서' ? '' : place(u) + ' '}결석 ${v}명`;
+    return `${k === 'attendance' ? `${u.kind === '부서' ? '🧒' : '⛪'} ${place(u)} 출석` : NAME[k] || k}: ${esc(val(k, v))}`;
+  };
   const ORDER = ['reported', 'absentCount', 'attendance', 'teachers', 'newcomer', 'next', 'plan', 'event', 'progress', 'suggest', 'note', 'absent', 'teacherAbsent', 'prayer', 'teacherState', 'photos'];
   return `<section class="card" id="ov-shared"><h2>${icon('🤝', 'sky')}함께 보는 이웃 구역·부서</h2><p class="hint">목사님이 함께 보도록 열어 두신 내용만 보입니다.</p>
-    ${list.map(u => `<div class="field"><h4>${esc(u.name)}</h4><p>${ORDER.filter(k => k in u.fields).map(k => `${NAME[k] || k}: ${esc(val(k, u.fields[k]))}`).join('\n')}</p></div>`).join('')}</section>`;
+    ${list.map(u => `<div class="field"><h4>${esc(u.name)}</h4><p>${ORDER.filter(k => k in u.fields).map(k => line(u, k)).join('\n')}</p></div>`).join('')}</section>`;
 }
 function renderOverview(d) {
   const box = document.getElementById('p-overview-body');
   const isDept = d.unit.kind === '부서' && !REP.youth, r = d.report;   // v14 (형님 11/15): 청년부 = 청년 양식
   if (!d.availableWeeks.length || !r) { box.innerHTML = emptyHtml(UNIT_WORD) + sharedHtml(d.shared); return; }
-  const absentNow = r.absent.length + (r.teacherAbsent || []).length;
+  const worship = r.youth ? '오전예배' : r.noTeacher ? '청년' : '주일예배';   // v22
+  const absentNow = r.absent.length + (r.noTeacher ? [] : r.teacherAbsent || []).length;
   const stat = (n, l, cls) => `<div class="stat"><div class="number${cls ? ' ' + cls : ''}">${n}</div><div class="label">${l}</div></div>`;
   // Owner 11/07: tile 1 always answers "did THIS Sunday's report go in?"; labels stay one line, 3 tiles in fixed positions.
   const sentThisWeek = d.availableWeeks.includes(lastSunday());
@@ -609,17 +636,19 @@ function renderOverview(d) {
     <select id="ov-week">${d.availableWeeks.map(w => `<option value="${w}"${w === d.selectedWeek ? ' selected' : ''}>${esc(weekText(w))}</option>`).join('')}</select></div>`;
   const stats = `<section class="card" id="ov-stats"><h2>${icon('🌼', 'lemon')}${esc(weekText(d.selectedWeek))} 한눈에</h2><div class="stats">
     ${sentThisWeek ? stat('<span class="ok-mark">✔</span> 보냄', '이번 주 보고') : stat('✖ 안 보냄', '이번 주 보고', 'no')}
-    ${isDept ? stat(r.attendance.present == null ? '—' : `${r.attendance.present}<small> / ${r.attendance.total == null ? '—' : r.attendance.total}명</small>`, '아이들 출석') : stat(`${absentNow}<small>명</small>`, '결석')}
+    ${isDept ? stat(r.attendance.present == null ? '—' : `${r.attendance.present}<small> / ${r.attendance.total == null ? '—' : r.attendance.total}명</small>`, '아이들 출석') : stat(absentNow || allCame(r.attendance) ? `${absentNow}<small>명</small>` : '—', r.attendancePending ? '결석' : `${worship} 결석`)}
     ${stat(`${d.watch.length}<small>명</small>`, '2주 연속 결석')}</div></section>`;
   const urgent = d.urgent.length ? `<section class="card" id="ov-urgent"><h2>${icon('🔔')}먼저 살펴볼 소식</h2><p class="hint">입원·수술·장례 같은 낱말이 들어간 기록입니다.</p>${d.urgent.map(u => `<div class="urgent"><strong>${FIELD[u.field] || '소식'}</strong><p style="margin:4px 0 0;white-space:pre-wrap">${esc(u.text)}</p></div>`).join('')}</section>` : '';
   const chart = isDept
     ? `<section class="card" id="ov-chart"><h2>${icon('📈', 'mint')}최근 12주 출석률</h2><div class="legend"><span><i class="s"></i>아이들</span><span><i class="t"></i>선생님</span></div>${deptChart(d.trend)}<p class="hint" style="margin:6px 0 0">보고가 없거나 숫자가 비어 있는 주는 선을 잇지 않습니다.</p></section>`
     : `<section class="card" id="ov-chart"><h2>${icon('📊')}최근 12주 결석 기록</h2><div class="legend"><span><i></i>결석한 분 수</span><span><i class="none"></i>보고 없는 주</span></div>${zoneChart(d.trend)}<p class="hint" style="margin:6px 0 0">구역에서 적어 보내신 결석 인원입니다.</p></section>`;
-  const absent = `<section class="card" id="ov-absent"><h2>${icon('🧡')}결석하신 분과 이유</h2>
-    ${isDept ? `<h3>아이들</h3>${absentListHtml(r.absent, '모두 나왔습니다.')}${r.noTeacher ? '' : `<h3 style="margin-top:12px">선생님</h3>${absentListHtml(r.teacherAbsent, '모두 나오셨습니다.')}`}` : `${r.attendance ? `<p style="margin:0 0 6px;font-weight:700">${r.zoneMeeting ? '주일예배 ' : ''}출석 ${r.attendance.present == null ? '—' : r.attendance.present}명 · 결석 ${r.absent.length}명</p>` : ''}${absentListHtml(r.absent, '이번 주에는 모두 오셨습니다. 감사합니다!')}`}</section>`;
+  const absent = `<section class="card" id="ov-absent"><h2>${icon('🧡')}${isDept ? '' : worship + ' '}결석하신 분과 이유</h2>
+    ${isDept ? `${absentBox('🧡 ' + kidsWord(r), r.attendance, r.absent, '모두 나왔습니다.')}${r.noTeacher ? '' : absentBox('🧡 선생님', r.teachers, r.teacherAbsent, '모두 나오셨습니다.')}`
+      : r.attendancePending ? '<p class="hint" style="margin:0">출석 체크가 아직 들어오지 않았습니다</p>'
+      : `${r.youth ? (r.attendance ? `<p style="margin:0 0 6px;font-weight:700">출석 ${r.attendance.present == null ? '—' : r.attendance.present}명 · 결석 ${absentNum(r.attendance, r.absent)}명</p>` : '') : presentBox(r.noTeacher ? '🧒 청년' : '⛪ 주일예배', r.attendance, r.presentNames)}${absentBox('🧡 ' + worship, r.attendance, r.absent, '이번 주에는 모두 오셨습니다. 감사합니다!')}`}</section>`;
   const watch = `<section class="card" id="ov-watch"><h2>${icon('👀', 'sky')}2주 연속 결석, 함께 살펴보기</h2><p class="hint">2주 이상 연속으로 결석하신 분입니다. 12주 이상 이어지면 '장결자'로 표시합니다. 보고가 빠진 주가 있으면 이어서 세지 않습니다.</p>
-    ${d.watch.length ? `<ul class="list">${d.watch.map(w => `<li><b>${esc(w.name)}</b> <span class="tag${w.weeks >= 3 ? ' hot' : ''}">${w.weeks}주째</span>${w.longTerm ? ' <span class="tag hot">장결자</span>' : ''}${isDept ? ` <span class="tag">${esc(w.role)}</span>` : ''}<span class="why">이번 주 이유: ${esc(w.reason || '적지 않음')}</span></li>`).join('')}</ul>` : '<p class="hint" style="margin:0">이어서 결석하신 분이 없습니다.</p>'}
-    ${d.absentTally.length ? `<h3 style="margin-top:14px">최근 12주 결석 횟수</h3><ul class="list">${d.absentTally.slice(0, 8).map(t => `<li><b>${esc(t.name)}</b>${isDept ? ` <span class="tag">${esc(t.role)}</span>` : ''} <span class="why">${t.count}번</span></li>`).join('')}</ul>` : ''}</section>`;
+    ${d.watch.length ? `<ul class="list">${d.watch.map(w => `<li><span class="who">${esc(w.name)}</span> <span class="tag${w.weeks >= 3 ? ' hot' : ''}">${w.weeks}주째</span>${w.longTerm ? ' <span class="tag hot">장결자</span>' : ''}${isDept ? ` <span class="tag">${esc(w.role)}</span>` : ''}${wrote(w.reason) ? `<span class="why">이번 주 이유: ${esc(wrote(w.reason))}</span>` : ''}</li>`).join('')}</ul>` : '<p class="hint" style="margin:0">이어서 결석하신 분이 없습니다.</p>'}
+    ${d.absentTally.length ? `<h3 style="margin-top:14px">최근 12주 결석 횟수</h3><ul class="list">${d.absentTally.slice(0, 8).map(t => `<li><span class="who">${esc(t.name)}</span>${isDept ? ` <span class="tag">${esc(t.role)}</span>` : ''} <span class="why">${t.count}번</span></li>`).join('')}</ul>` : ''}</section>`;
   const story = isDept
     ? `<section class="card" id="ov-prayer"><h2>${icon('🙏', 'mint')}기도제목</h2><p style="white-space:pre-wrap;margin:0">${r.prayer ? esc(r.prayer) : '<span class="hint">적지 않으셨습니다</span>'}</p></section>
        <section class="card" id="ov-new"><h2>${icon('🐣', 'lemon')}새 친구</h2><p style="white-space:pre-wrap;margin:0">${r.newcomer ? esc(r.newcomer) : '<span class="hint">이번 주에는 없습니다</span>'}</p></section>
@@ -645,22 +674,20 @@ function zoneMeetingHtml(r) {
   if (!r.zoneMeeting) return '<p class="hint">예전 보고 · 구역모임 기록 없음</p>';
   const m = r.zoneMeeting;
   const n = r.zoneNotes || [];
-  return `<div class="field"><h4>구역모임 출석</h4><p>${m.attendance.present} / ${m.attendance.total}명</p>
-    <h4>구역모임 결석</h4>${m.absent.length ? `<ul class="list">${m.absent.map(e => `<li>${esc(e.name)}</li>`).join('')}</ul>` : '<p class="hint">모두 오셨습니다</p>'}</div>
-    ${n.length ? `<div class="field"><h4>구역원 비고</h4>${absentListHtml(n, '')}</div>` : ''}`;
+  return `${presentBox('🏠 구역모임', m.attendance, m.presentNames)}${absentBox('🧡 구역모임', m.attendance, m.absent, '모두 오셨습니다')}
+    ${n.length ? `<div class="field"><h4>구역원 비고</h4>${peopleHtml(n)}</div>` : ''}`;
 }
 function reportBody(r) {
   if (r.kind === '부서' && !r.youth) {   // v14: 청년부 청년 보고는 아래 청년 모양
     const a = r.attendance, t = r.teachers;
-    return `<div class="field"><h4>🧒 아이들 출석</h4><p>${a.present == null ? '—' : a.present} / ${a.total == null ? '—' : a.total}명 · ${pct(a.rate)}</p></div>
+    return `<div class="field"><h4>🧒 ${kidsWord(r)} 출석</h4><p>${a.present == null ? '—' : a.present} / ${a.total == null ? '—' : a.total}명 · ${pct(a.rate)}</p></div>
       ${r.noTeacher ? '' : `<div class="field"><h4>🍎 선생님 출석</h4><p>${t.present == null ? '—' : t.present} / ${t.total == null ? '—' : t.total}명 · ${pct(t.rate)}</p></div>`}
-      <div class="field"><h4>🧡 결석 (아이들)</h4>${absentListHtml(r.absent, '없음')}</div>
-      ${r.noTeacher ? '' : `<div class="field"><h4>🧡 결석 (선생님)</h4>${absentListHtml(r.teacherAbsent, '없음')}</div>`}
+      ${absentBox('🧡 ' + kidsWord(r), r.attendance, r.absent, '없음')}
+      ${r.noTeacher ? '' : absentBox('🧡 선생님', r.teachers, r.teacherAbsent, '없음')}
       ${['event', 'plan', 'teacherState', 'teacherZoneNote', 'prayer', 'note', 'newcomer', 'suggest', 'next'].filter(k => k === 'teacherZoneNote' ? r.teacherZone : !(k === 'suggest' || k === 'next') || r[k]).map(k => fieldHtml(k === 'note' ? '💬 특이사항·건의사항' : FIELD[k], r[k])).join('')}${photosHtml(r.photos)}`;
   }
-  const am = r.youth ? '오전예배 ' : '';   // v15
-  const absentPart = r.youth && (r.attendancePending || r.part === '사역') ? '' : `<div class="field"><h4>🧡 ${am}결석자</h4>${absentListHtml(r.absent, '모두 오셨습니다')}</div>`;
-  return `${r.attendance ? `<div class="field"><h4>${r.youth ? '⛪ 오전예배 출석' : '⛪ 주일예배 출석'}</h4><p>출석 ${r.attendance.present == null ? '—' : r.attendance.present}명 · 결석 ${r.absent.length}명${r.attendance.total == null ? '' : ` (명단 ${r.attendance.total}명)`}</p></div>` : ''}${absentPart}${r.youth && r.part === '사역' ? byHtml(r) : youthCount(r)}${zoneMeetingHtml(r)}${fieldHtml(progressLabel(r), r.progress)}${fieldHtml(FIELD.note, r.note)}${fieldHtml(FIELD.suggest, r.suggest)}`;
+  const absentPart = r.youth && (r.attendancePending || r.part === '사역') ? '' : absentBox(r.youth ? '🧡 오전예배' : '🧡 주일예배', r.attendance, r.absent, '모두 오셨습니다');
+  return `${!r.youth ? presentBox('⛪ 주일예배', r.attendance, r.presentNames) : r.attendance ? `<div class="field"><h4>⛪ 오전예배 출석</h4><p>출석 ${r.attendance.present == null ? '—' : r.attendance.present}명 · 결석 ${absentNum(r.attendance, r.absent)}명${r.attendance.total == null ? '' : ` (명단 ${r.attendance.total}명)`}</p></div>` : ''}${absentPart}${r.youth && r.part === '사역' ? byHtml(r) : youthCount(r)}${zoneMeetingHtml(r)}${fieldHtml(progressLabel(r), r.progress)}${fieldHtml(FIELD.note, r.note)}${fieldHtml(FIELD.suggest, r.suggest)}`;
 }
 // v20 (형님 TG 1022 · 1024): 담임목사 확인·결재 표시 — 서버가 확인 표시가 있는 보고에만 signoff를 붙인다(이 보고자 것만).
 const signDay = at => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(at || ''); return m ? `${+m[1]}/${+m[2]}` : ''; };
@@ -671,7 +698,7 @@ function renderHistory(d) {
   if (!d.weeks.length) { box.innerHTML = emptyHtml(UNIT_WORD); return; }
   box.innerHTML = `<p class="hint" style="margin:0 4px 12px">주일을 누르면 그 주에 보내신 내용이 펼쳐집니다. 고쳐서 다시 보내신 주는 <span class="tag edit">수정됨</span> 표시가 있고, 처음 보낸 내용도 볼 수 있습니다.</p>` +
     d.weeks.map((w, i) => {
-      const r = w.latest, n = r.absent.length + (r.teacherAbsent || []).length;
+      const r = w.latest, n = weekAbsent(r);
       return `<details class="wk"${i === 0 ? ' open' : ''}><summary><span class="when"><b>${esc(weekText(w.week))}</b><span>결석 ${n}명${w.edited ? ` · <span class="tag edit">수정됨</span>` : ''}${signTag(w.signoff)}</span></span><span class="chev" aria-hidden="true">▾</span></summary>
         <div class="body"><p class="hint" style="margin:0">${w.edited ? '마지막으로 보낸 내용' : '보낸 시각'} · ${esc(r.submittedAt || '시각 기록 없음')}</p>${signLine(w.signoff)}${reportBody(r)}
         ${w.earlier.length ? `<details class="old"><summary>이전에 보낸 내용 ${w.earlier.length}개 보기</summary>${w.earlier.map(v => `<div class="ver"><p class="when">${esc(v.submittedAt || '시각 기록 없음')}에 보낸 내용</p>${reportBody(v)}</div>`).join('')}</details>` : ''}</div></details>`;
