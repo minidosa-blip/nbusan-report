@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>북부산성결교회 주간 목양 보고</title>
+<!-- v29 (형님 TG 277466416): 교육부서 카드에도 출석한 학생·교사 이름을 구역 카드와 같은 모양으로. 교사구역(207~209) 자리와 청년부 카드에도. 예전 보고는 숫자가 모두 맞을 때만 '명단에서 결석을 뺀 이름'이라고 적고 보인다. -->
 <!-- v28 (형님 TG 277466415): '보고서 제출 현황' 칩의 ✓는 이제 '제출'이 아니라 '담임목사가 확인함'이다. 초록 = 제출, 붉은색 = 미제출은 그대로. 확인한 뒤에 다시 보낸 보고는 ✓가 없어진다(카드의 [다시 확인]과 같은 규칙). -->
 <!-- v27 (형님 TG 277466252): 카드의 결석 칸 제목에 어느 자리 결석인지 적는다(주일예배/구역모임/오전예배/교사). 결석 이름은 모든 칸에서 같은 굵기·같은 줄 모양이고, 사유는 적어 주신 것만 보인다. 구역 카드에 주일예배·구역모임에 출석한 분 이름을 더한다. 위쪽 '결석하신 분과 사유' 모음과 2주 연속 결석·장결자 목록도 사유는 적어 주신 것만 보이고, 모음의 이름 묶음마다 어느 자리 결석인지 적는다. '모두 출석'과 '결석 0명'은 명단 수와 출석 수가 같을 때만 쓰고, 아니면 '결석 이름 기록 없음'. 다른 칸은 그대로. -->
 <!-- v24 (v19 배포 묶음 · 형님 TG 277465150 · 277465910): 부목사 보고 칸을 더한다 — 열람자 시트 4번째 칸이 있는 분만 위 바로 가기에 [부목사 보고]가 생기고 맨 아래에 이 주일 사역보고·최근 12주 심방·성도별 심방·다음 연락 예정이 나온다. 형님은 두 분 모두, 부목사님은 본인 것만. 그 칸이 빈 열람자에게는 v23과 같은 화면. -->
@@ -170,11 +171,12 @@ const absentBox = (label, att, list) => list.length || allCame(att) ? `<div clas
   : `<div class="field"><h4>${esc(label)} 결석</h4><p>결석 이름 기록 없음</p></div>`;
 const absentWord = r => r.derived ? '교사' : r.youth ? '오전예배' : r.kind === '부서' ? '학생' : '주일예배';
 // 출석한 분 이름: 줄을 나누지 않고 이어 쓴다. 이름 기록이 없으면 그렇다고 적고, 숫자와 이름 수가 다르면 기록된 이름 수를 함께 적는다(지어내지 않는다).
-function presentBox(label, count, names) {
+function presentBox(label, count, names, from) {
   const list = names || [];
   const body = list.length ? `<p class="names">${list.map(x => `<span class="who">${esc(x)}</span>`).join(', ')}${count != null && count !== list.length ? ` (이름 기록 ${list.length}명)` : ''}</p>`
     : `<p>${count === 0 ? '출석한 분 없음' : '이름 기록 없음'}</p>`;
-  return `<div class="field"><h4>${esc(label)} 출석${count == null ? '' : ` ${count}명`}</h4>${body}</div>`;
+  const mark = from && list.length ? '<p class="meta">명단에서 결석을 뺀 이름</p>' : '';   // v29: 이름을 보내지 않던 때의 부서 보고
+  return `<div class="field"><h4>${esc(label)} 출석${count == null ? '' : ` ${count}명`}</h4>${body}${mark}</div>`;
 }
 // 칸 하나. 비어 있으면 빈 문자열을 돌려주고, 카드 아래 '적지 않은 칸'에 이름만 모은다.
 function field(label, text, blanks) {
@@ -221,7 +223,7 @@ function zoneCard(r) {
     const a = r.attendance || {};
     return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}${leaderOf(r)}</h3><span class="head-right">${stateTag(true)}</span></div>${fromLine(r)}
       <p class="nums"><span>교사 출석 <b>${n(a.present)}</b> / ${n(a.total)}명</span><span>결석 <b>${absentNum(r.attendance, r.absent)}</b>명</span></p>
-      <div class="fields">${absent}${field('교사구역 나눔·기도제목', r.note, blanks)}</div>${blankLine(blanks)}</article>`;
+      <div class="fields">${presentBox('교사', a.present, r.presentNames, r.presentNamesFrom)}${absent}${field('교사구역 나눔·기도제목', r.note, blanks)}</div>${blankLine(blanks)}</article>`;
   }
   const adult = r.kind === '구역' && !r.youth && !r.derived && !['207구역','208구역','209구역'].includes(r.name);
   const zm = r.zoneMeeting;
@@ -240,7 +242,7 @@ function youthDeptCard(r) {
     const absent = r.attendancePending ? '' : absentBox('오전예배', a, r.absent);
     return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(r.name)}</h3><span class="head-right">${stateTag(true)}</span></div>
     <p class="nums">${r.attendancePending ? '' : `<span>오전예배 <b>${n(a.present)}</b> / ${n(a.total)}명 · ${pct(a.rate)}</span>`}${meetNums(r)}</p>${byLine(r)}
-    <div class="fields">${absent}${meetAbsent(r)}${r.ministryPending ? '<p class="blank">청년모임에서 한 일·특이사항은 아직 들어오지 않았습니다.</p>' : field(YOUTH_MEETING, r.youthMeeting, blanks)}${field('특이사항', r.note, blanks)}${field('건의사항', r.suggest, blanks)}</div>${blankLine(blanks)}${signBox('R', r)}</article>`;
+    <div class="fields">${r.attendancePending ? '' : presentBox('오전예배', a.present, r.presentNames)}${absent}${r.attendancePending || !r.meeting || r.meeting.legacy ? '' : presentBox('청년모임', r.meeting.attendance.present, r.meeting.presentNames)}${meetAbsent(r)}${r.ministryPending ? '<p class="blank">청년모임에서 한 일·특이사항은 아직 들어오지 않았습니다.</p>' : field(YOUTH_MEETING, r.youthMeeting, blanks)}${field('특이사항', r.note, blanks)}${field('건의사항', r.suggest, blanks)}</div>${blankLine(blanks)}${signBox('R', r)}</article>`;
   }
   const src = current.units.find(u => u.kind !== '부서' && u.name === r.from);
   return `<article class="card unit" id="${anchor(r)}"><div class="unit-head"><h3>${esc(slotName(r))}</h3><span class="head-right">${stateTag(true)}</span></div>${fromLine(r)}
@@ -254,7 +256,7 @@ function deptCard(r) {
   const a = r.attendance, t = r.teachers, blanks = [];
   const n = v => v == null ? '—' : v;
   const nums = `<p class="nums"><span>학생 <b>${n(a.present)}</b> / ${n(a.total)}명 · ${pct(a.rate)}</span>${r.noTeacher ? '<span>교사 없음</span>' : `<span>교사 <b>${n(t.present)}</b> / ${n(t.total)}명 · ${pct(t.rate)}</span>`}</p>`;
-  const body = absentBox('학생', a, r.absent) + (r.noTeacher ? '' : absentBox('교사', t, r.teacherAbsent || []))
+  const body = presentBox('학생', a.present, r.presentNames, r.presentNamesFrom) + absentBox('학생', a, r.absent) + (r.noTeacher ? '' : presentBox('교사', t.present, r.teacherPresentNames, r.teacherPresentNamesFrom) + absentBox('교사', t, r.teacherAbsent || []))
     + field('행사·예배 내용', r.event, blanks) + field('사역 계획·다음 주 일정', joinText(r.plan, r.next), blanks)
     + (r.noTeacher ? '' : field('교사들의 현재 상태', r.teacherState, blanks)) + (r.teacherZone ? field(`교사구역 나눔·기도제목 (${r.teacherZone})`, r.teacherZoneNote, blanks) : '') + field('기도제목', r.prayer, blanks)
     + field('특이사항·건의사항', joinText(r.note, r.suggest), blanks) + field('새 친구', r.newcomer, blanks);
