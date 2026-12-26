@@ -9,6 +9,7 @@
 <title>북부산성결교회 보고</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<!-- v23 (형님 TG 277466416): 교육부서 보고에 출석한 아이들·선생님 이름도 함께 보낸다(적는 화면과 누르는 횟수는 그대로). [지난 보고]의 부서 보고에 출석한 분 이름이 보인다. -->
 <!-- v22 (형님 TG 277466254): [우리 구역 한눈에]·[지난 보고]에서 결석 칸 제목에 어느 자리 결석인지 적고(주일예배/구역모임/오전예배/청년모임/아이들/선생님), 이름은 모두 같은 굵기·같은 줄 모양, 이유는 적어 주신 것만 보인다. '모두 오셨습니다'와 '결석 0명'은 명단 수와 출석 수가 같을 때만 쓰고, 아니면 '결석 이름 기록 없음'. 구역 보고에는 출석한 분 이름도 보인다. 적는 화면과 보내는 내용은 그대로. -->
 <!-- v19 (형님 TG 277465150 · 277465910): 보고자 시트 종류=부목사 링크는 부목사 보고 화면(심방 보고 · 사역 보고 · 지난 보고)을 연다. 심방은 아무 때나 한 건씩, 사역은 주일마다 맡은 부서(보고자 시트 맡은 일 칸으로 미리 채움). 다른 구역·부서 화면은 v18 그대로. -->
 <!-- v15 (형님 11/29): 청년 보고는 명단 한 줄에 [오전예배] [청년모임] 두 칸을 나란히 두고 한 번에 체크해서 한 번에 보낸다. 청년예배 숫자 칸은 없앤다(청년모임 체크 인원이 그 숫자). 임원별 링크: 서기(맡은 일=출석)는 출석 체크만, 회장(맡은 일=사역)은 청년모임 한 일·특이사항·건의사항만 보인다. 다른 구역·부서 화면은 그대로. 부제는 11/22 실화면대로 '주간목양보고'. -->
@@ -589,11 +590,12 @@ const weekAbsent = r => r.absent.length + (r.noTeacher ? [] : r.teacherAbsent ||
 const absentBox = (label, att, list, emptyText) => list.length || allCame(att) ? `<div class="field"><h4>${label} 결석 ${list.length}명</h4>${list.length ? peopleHtml(list) : `<p>${emptyText}</p>`}</div>`
   : `<div class="field"><h4>${label} 결석</h4><p>결석 이름 기록 없음</p></div>`;
 // 출석한 분 이름: 줄을 나누지 않고 이어 쓴다. 이름 기록이 없으면 그렇다고 적고, 숫자와 이름 수가 다르면 기록된 이름 수를 함께 적는다(지어내지 않는다).
-function presentBox(label, att, names) {
+function presentBox(label, att, names, from) {
   const list = names || [], count = att ? att.present : null, total = att ? att.total : null;
   const body = list.length ? `<p class="names">${list.map(x => `<span class="who">${esc(x)}</span>`).join(', ')}${count != null && count !== list.length ? ` (이름 기록 ${list.length}명)` : ''}</p>`
     : `<p>${count === 0 ? '출석한 분 없음' : '이름 기록 없음'}</p>`;
-  return `<div class="field"><h4>${label} 출석${count == null ? '' : ` ${count}명`}${total == null ? '' : ` (명단 ${total}명)`}</h4>${body}</div>`;
+  const mark = from && list.length ? '<p class="meta">명단에서 결석을 뺀 이름</p>' : '';   // v23: 이름을 보내지 않던 때의 부서 보고
+  return `<div class="field"><h4>${label} 출석${count == null ? '' : ` ${count}명`}${total == null ? '' : ` (명단 ${total}명)`}</h4>${body}${mark}</div>`;
 }
 const kidsWord = r => r.noTeacher ? '청년' : '아이들';
 function fieldHtml(label, text) { return `<div class="field"><h4>${label}</h4><p>${text ? esc(text) : '<span style="color:var(--soft)">적지 않으셨습니다</span>'}</p></div>`; }
@@ -680,9 +682,10 @@ function zoneMeetingHtml(r) {
 function reportBody(r) {
   if (r.kind === '부서' && !r.youth) {   // v14: 청년부 청년 보고는 아래 청년 모양
     const a = r.attendance, t = r.teachers;
-    return `<div class="field"><h4>🧒 ${kidsWord(r)} 출석</h4><p>${a.present == null ? '—' : a.present} / ${a.total == null ? '—' : a.total}명 · ${pct(a.rate)}</p></div>
-      ${r.noTeacher ? '' : `<div class="field"><h4>🍎 선생님 출석</h4><p>${t.present == null ? '—' : t.present} / ${t.total == null ? '—' : t.total}명 · ${pct(t.rate)}</p></div>`}
+    const named = (icon, who, x, names, from) => presentBox(`${icon} ${who}`, x, names, from).replace('</h4>', x.rate == null ? '</h4>' : ` · ${pct(x.rate)}</h4>`);
+    return `${named('🧒', kidsWord(r), a, r.presentNames, r.presentNamesFrom)}
       ${absentBox('🧡 ' + kidsWord(r), r.attendance, r.absent, '없음')}
+      ${r.noTeacher ? '' : named('🍎', '선생님', t, r.teacherPresentNames, r.teacherPresentNamesFrom)}
       ${r.noTeacher ? '' : absentBox('🧡 선생님', r.teachers, r.teacherAbsent, '없음')}
       ${['event', 'plan', 'teacherState', 'teacherZoneNote', 'prayer', 'note', 'newcomer', 'suggest', 'next'].filter(k => k === 'teacherZoneNote' ? r.teacherZone : !(k === 'suggest' || k === 'next') || r[k]).map(k => fieldHtml(k === 'note' ? '💬 특이사항·건의사항' : FIELD[k], r[k])).join('')}${photosHtml(r.photos)}`;
   }
@@ -1030,7 +1033,7 @@ if (!REP) {
   const adult = !isDept && !youth && REP.kind === "구역" && !["207구역", "208구역", "209구역"].includes(REP.name);
   const ZONE_TITLE = icon('👥') + (youth ? '오전예배 출석' : '구역원 출석');
   // v13: 사진 하나 = { name, status: 'wait'(준비 중) | 'ok'(준비됨) | 'fail'(읽지 못함), data, type, url }
-  let photos = [], photoGen = 0, photoNote = '', sending = false, sendLabel = '보고 보내기', zeroOk = '';
+  let photos = [], photoGen = 0, photoNote = '', sending = false, sendLabel = '보고 보내기', zeroOk = '', skipNames = false;
   const photosPending = () => photos.some(x => x.status === 'wait');
   const photosFailed = () => photos.filter(x => x.status === 'fail');
   function renderPhotos() {
@@ -1408,6 +1411,7 @@ if (!REP) {
         tPresent: t.present, tTotal: t.total, tAbsent: t.absent,
         prayer: val('prayer'), note: val('note'), newcomer: val('newcomer'), next: val('next'),
         event: val('event'), plan: val('plan'), teacherState: val('teacherState'), suggest: val('suggest'), teacherZoneNote: val('teacherZoneNote'),
+        presentNames: skipNames ? undefined : m.presentNames, tPresentNames: skipNames ? undefined : t.presentNames,   // v23
         photos: photos.filter(x => x.status === 'ok').map(x => ({ name: x.name, type: x.type, data: x.data })) };
       // v22: 불러온 보고를 고쳐 보낼 때 새 사진이 없으면 지난번 사진을 잇는다(서버가 이 부서의 그 주일 줄에서 찾는다).
       if (!p.photos.length && document.getElementById('keepph') && document.getElementById('keepph').checked) p.keepPhotos = true;
@@ -1425,7 +1429,7 @@ if (!REP) {
     btn.disabled = true; btn.textContent = isDept && photos.length ? '사진과 함께 보내는 중…' : '보내는 중…'; msg.className = 'msg';
     google.script.run
       .withSuccessHandler(r => {
-        zeroOk = ''; clearDraft(); document.getElementById('draft').classList.remove('show');
+        zeroOk = ''; skipNames = false; clearDraft(); document.getElementById('draft').classList.remove('show');
         loaded.overview = false; loaded.history = false;   // 다음에 열 때 새로 불러온다
         msg.className = 'msg ok'; msg.innerHTML = '🎉 ' + esc(r) + '<button type="button" class="ghost" data-go="history">📚 지난 보고에서 확인하기</button>';
         sending = false; sendLabel = '다시 보내기(수정)';
@@ -1433,7 +1437,8 @@ if (!REP) {
         afterSendPF();   // v22: 방금 보낸 주일은 '불러온 보고' 상태로(지난 보고 한 줄·확인 표시도 새로)
       })
       // 보내지 못하면 쓰신 글·고른 사진은 그대로 둔다(임시 저장도 지우지 않는다) — 다시 누르면 된다.
-      .withFailureHandler(e => { msg.className = 'msg err'; msg.textContent = (e && e.message) || '보내지 못했습니다. 잠시 후 다시 눌러 주세요.'; sending = false; btn.textContent = sendLabel; btn.disabled = false; })
+      // v23: 명단이 바뀌어 이름을 받지 못했다는 답이면, 다음에 누를 때는 이름만 빼고 보낸다(보고가 막히지 않게).
+      .withFailureHandler(e => { if (isDept && /이름만 빼고/.test((e && e.message) || '')) skipNames = true; msg.className = 'msg err'; msg.textContent = (e && e.message) || '보내지 못했습니다. 잠시 후 다시 눌러 주세요.'; sending = false; btn.textContent = sendLabel; btn.disabled = false; })
       .submitReport(p);
   });
 }
