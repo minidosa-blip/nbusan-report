@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko"><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>북부산성결교회 주간 목양 보고</title>
+<!-- v28 (형님 TG 277466415): '보고서 제출 현황' 칩의 ✓는 이제 '제출'이 아니라 '담임목사가 확인함'이다. 초록 = 제출, 붉은색 = 미제출은 그대로. 확인한 뒤에 다시 보낸 보고는 ✓가 없어진다(카드의 [다시 확인]과 같은 규칙). -->
 <!-- v27 (형님 TG 277466252): 카드의 결석 칸 제목에 어느 자리 결석인지 적는다(주일예배/구역모임/오전예배/교사). 결석 이름은 모든 칸에서 같은 굵기·같은 줄 모양이고, 사유는 적어 주신 것만 보인다. 구역 카드에 주일예배·구역모임에 출석한 분 이름을 더한다. 위쪽 '결석하신 분과 사유' 모음과 2주 연속 결석·장결자 목록도 사유는 적어 주신 것만 보이고, 모음의 이름 묶음마다 어느 자리 결석인지 적는다. '모두 출석'과 '결석 0명'은 명단 수와 출석 수가 같을 때만 쓰고, 아니면 '결석 이름 기록 없음'. 다른 칸은 그대로. -->
 <!-- v24 (v19 배포 묶음 · 형님 TG 277465150 · 277465910): 부목사 보고 칸을 더한다 — 열람자 시트 4번째 칸이 있는 분만 위 바로 가기에 [부목사 보고]가 생기고 맨 아래에 이 주일 사역보고·최근 12주 심방·성도별 심방·다음 연락 예정이 나온다. 형님은 두 분 모두, 부목사님은 본인 것만. 그 칸이 빈 열람자에게는 v23과 같은 화면. -->
 <!-- v16 (형님 11/09 12:5x 바로잡음 두 번): 최근 12주 출석률의 부서 고르기를 예전 그대로 되살린다(처음엔 교육부서 합계, 부서를 고르면 그 부서 선이 함께). 옆의 '함께 볼 부서' 글자만 없앤다. 주마다 늘어놓은 숫자 줄과 어려운 설명은 v15대로 없앤 채. -->
@@ -37,9 +38,9 @@ h1{font-size:clamp(1.55rem,5vw,2.1rem);letter-spacing:-.03em;line-height:1.3;mar
 .unit{scroll-margin-top:16px}.unit h3 .leader{font-size:.82em;font-weight:700;color:var(--soft);white-space:nowrap}.unit-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .state{font-size:1rem;font-weight:700;color:var(--soft)}.kind{display:inline-block;font-size:1rem;font-weight:700;border-radius:8px;padding:0 8px;margin-right:8px;background:var(--accbg);color:var(--accink)}.head-right{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.state.done{color:var(--ink)}.state.todo{color:var(--accink)}.hint.from{margin:0 0 8px}
 .st-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:6px 0 4px}.st-chips .chip{justify-content:center;text-align:center;white-space:nowrap;padding:6px 4px;min-width:0;font-size:.95rem}
-.chip.done{border-color:var(--okline);color:var(--ok);background:var(--okbg)}.chip.todo{border-color:var(--acc);color:var(--accink);background:var(--accbg)}.st-chips .chip{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 0}.chip .ck{justify-self:center;font-weight:900;font-size:1.25em;line-height:1}.chip .nm{text-align:center}
+.chip.done{border-color:var(--okline);color:var(--ok);background:var(--okbg)}.chip.todo{border-color:var(--acc);color:var(--accink);background:var(--accbg)}.st-chips .chip{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 0}.chip .ck{justify-self:center;font-weight:900;font-size:1.25em;line-height:1}.chip .ck.off{visibility:hidden}.chip .nm{text-align:center}
 .st-title{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 6px}.st-title h2{margin:0}
-.legend2{display:flex;gap:12px;font-size:1rem;font-weight:700;color:var(--soft)}.legend2 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}.dot.done{background:var(--okline)}.dot.todo{background:var(--acc)}
+.legend2{display:flex;gap:12px;font-size:1rem;font-weight:700;color:var(--soft)}.legend2 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}.dot.done{background:var(--okline)}.dot.todo{background:var(--acc)}.legend2 .mk{margin-right:5px;font-weight:900;color:var(--ok)}
 .st-list{list-style:none;margin:4px 0 0;padding:0}.st-list li{border-top:1px solid var(--line)}.st-list li:first-child{border-top:0}
 .st-row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:6px 2px;color:var(--ink);text-decoration:none}
 .st-name{font-weight:700;min-width:0}.st{flex:none;font-weight:800;font-size:1rem;border-radius:8px;padding:2px 10px;white-space:nowrap}
@@ -187,6 +188,9 @@ const blankLine = blanks => blanks.length ? `<p class="blank">적지 않은 칸:
 // 담임 열쇠 = 단추([확인] · 결재 필요 사역보고는 [승인]/[반려]+메모 · [취소]), 다른 열람 열쇠 = 표시만. 단추를 눌러도 서버가 열쇠를 다시 검사한다.
 const dayShort = at => { const m = /^\d{4}-(\d{2})-(\d{2})/.exec(at || ''); return m ? `${+m[1]}/${+m[2]}` : ''; };
 function signKey(type, x) { return type === 'R' ? `R|${x.week}|${x.kind}|${x.name}` : type === 'M' ? `M|${x.week}|${x.pastor}` : `V|${x.id}`; }
+const signHolds = st => !!st && !st.stale;   // 지금 들어와 있는 보고에 한 확인인가(확인한 뒤에 다시 보냈으면 아니다)
+// v28: 제출 현황 칩의 ✓ — 카드에 ✓로 찍히는 확인이 지금 보고에 살아 있을 때만. 반려(카드에 ✗)는 ✓가 아니다.
+const confirmed = r => { const st = ((current.signoff || {}).items || {})[signKey('R', r)]; return signHolds(st) && st.action !== '반려'; };
 function signBox(type, x) {
   const S = current.signoff;
   if (!S) return '';
@@ -194,7 +198,7 @@ function signBox(type, x) {
   const stamp = st ? `<p class="sign ${st.action === '반려' ? 'no' : 'ok'}"><b>담임목사 ${esc(st.action)} ${st.action === '반려' ? '✗' : '✓'} ${esc(dayShort(st.at))}</b>${st.memo ? ' · ' + esc(st.memo) : ''}${st.stale ? '<br><span class="meta">확인한 뒤에 고쳐서 다시 보낸 보고가 있습니다.</span>' : ''}</p>` : '';
   if (!S.canSign) return stamp ? `<div class="signbox">${stamp}</div>` : '';
   let ctl = '';
-  if (!st || st.stale) ctl = need
+  if (!signHolds(st)) ctl = need
     ? `<input class="sign-memo" maxlength="100" placeholder="한 줄 메모 (적지 않아도 됩니다)" aria-label="결재 메모"><button type="button" class="main" data-sign="승인">승인</button><button type="button" data-sign="반려">반려</button>`
     : `<button type="button" class="main" data-sign="확인">${st ? '다시 확인' : '확인'}</button>`;
   if (st) ctl += `<button type="button" class="quiet" data-sign="취소" data-id="${esc(st.id)}">${esc(st.action)} 취소</button>`;
@@ -329,14 +333,14 @@ function render(data) {
     ${tile('long-section', none ? dash : `${longTerm.length}<small>명</small>`, '장결자', '12주 이상 연속')}</section>`;
 
   // v14 (형님 11/09 12:4x): 보고서 제출 현황 — 예전 칩 화면 그대로 모든 구역(먼저)·교육부서를 명단 순서로. 칩 색 = 제출(초록)/미제출(붉은색),
-  // 색을 잘 구별하기 어려운 분을 위해 제출 칩에는 ✓를 붙인다. 어느 칩이든 누르면 아래 그 카드로 간다.
+  // v28 (형님 12/26): ✓ = 담임목사가 확인한 보고. ✓ 없는 초록 = 새로 들어왔거나 아직 확인 안 한 보고. ✓ 자리는 늘 비워 두어 글자가 움직이지 않는다. 어느 칩이든 누르면 아래 그 카드로 간다(누르는 것만으로는 확인이 아니다).
   // 다른 보고로 채우는 자리(교사구역·청년부)는 보고자가 아니라 넣지 않는다(위 숫자와 같은 기준).
   const chip = u => {
-    const r = byId[u.id], done = !!(r && !r.derived);
-    return `<a class="chip ${done ? 'done' : 'todo'}" href="#${anchor(u)}" aria-label="${esc(u.name)} ${done ? '제출' : '미제출'}"><span class="ck" aria-hidden="true">${done ? '✓' : ''}</span><span class="nm">${esc(u.name)}</span><span aria-hidden="true"></span></a>`;
+    const r = byId[u.id], done = !!(r && !r.derived), ok = done && confirmed(r);
+    return `<a class="chip ${done ? 'done' : 'todo'}" href="#${anchor(u)}" aria-label="${esc(u.name)} ${!done ? '미제출' : ok ? '제출·확인함' : '제출·아직 확인 안 함'}"><span class="ck${ok ? '' : ' off'}" aria-hidden="true">${done ? '✓' : ''}</span><span class="nm">${esc(u.name)}</span><span aria-hidden="true"></span></a>`;
   };
   const listZ = zoneUnits.filter(u => !u.derivedFrom), listD = deptUnits.filter(u => !u.derivedFrom);
-  const status = `<section class="card" id="status-section"><div class="st-title"><h2>보고서 제출 현황</h2><span class="legend2" aria-hidden="true"><span><i class="dot done"></i>제출</span><span><i class="dot todo"></i>미제출</span></span></div>
+  const status = `<section class="card" id="status-section"><div class="st-title"><h2>보고서 제출 현황</h2><span class="legend2" aria-hidden="true"><span><i class="dot done"></i>제출</span><span><i class="dot todo"></i>미제출</span><span><span class="mk">✓</span>확인함</span></span></div>
     <p class="group-label">구역 ${listZ.length}</p><div class="chips st-chips">${listZ.map(chip).join('')}</div>
     <p class="group-label">교육부서 ${listD.length}</p><div class="chips st-chips">${listD.map(chip).join('')}</div>
     <p class="hint">이름을 누르면 아래 그 구역·부서 자리로 갑니다.</p></section>`;
