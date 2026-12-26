@@ -9,6 +9,7 @@
 <title>북부산성결교회 보고</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<!-- v24 (형님 TG 277466419): 휴대폰에 임시로 남겨 둔 출석 체크와 이유를 명단 순서가 아니라 이름으로 되살린다. 되살리지 못한 이름은 맨 위 한 줄로 알린다. 적는 화면과 누르는 횟수, 보내는 내용은 그대로. -->
 <!-- v23 (형님 TG 277466416): 교육부서 보고에 출석한 아이들·선생님 이름도 함께 보낸다(적는 화면과 누르는 횟수는 그대로). [지난 보고]의 부서 보고에 출석한 분 이름이 보인다. -->
 <!-- v22 (형님 TG 277466254): [우리 구역 한눈에]·[지난 보고]에서 결석 칸 제목에 어느 자리 결석인지 적고(주일예배/구역모임/오전예배/청년모임/아이들/선생님), 이름은 모두 같은 굵기·같은 줄 모양, 이유는 적어 주신 것만 보인다. '모두 오셨습니다'와 '결석 0명'은 명단 수와 출석 수가 같을 때만 쓰고, 아니면 '결석 이름 기록 없음'. 구역 보고에는 출석한 분 이름도 보인다. 적는 화면과 보내는 내용은 그대로. -->
 <!-- v19 (형님 TG 277465150 · 277465910): 보고자 시트 종류=부목사 링크는 부목사 보고 화면(심방 보고 · 사역 보고 · 지난 보고)을 연다. 심방은 아무 때나 한 건씩, 사역은 주일마다 맡은 부서(보고자 시트 맡은 일 칸으로 미리 채움). 다른 구역·부서 화면은 v18 그대로. -->
@@ -479,34 +480,84 @@ function saveDraft() {
   clearTimeout(draftTimer);
   draftTimer = setTimeout(writeDraft, 400);
 }
+// v24 (형님 TG 277466419): 사람마다의 체크·이유는 칸 번호(명단 순서)가 아니라 이름으로 남기고 이름으로 되살린다. 명단이 바뀌어도 다른 분에게 붙지 않는다.
+const PERSON_ID = /^(?:m|t|z|y|za)_[pagmwc]\d+$/;   // 한 분의 칸(체크·이유). m_n·y_mn 같은 숫자 칸은 아니다
+const DRAFT_GROUPS = ['m', 't', 'z', 'y'], DRAFT_BOXES = ['p', 'a', 'm', 'g'];
+// 지금 화면의 이름(화면 순서). 시트에 같은 이름이 둘이어도 구역원·학생은 한 줄로 보이므로, 겹친 이름은 뒤에 한 번 더 적어 둔다.
+function draftRoll(g) {
+  const names = [];
+  for (let i = 0, el; (el = document.getElementById(`${g}_l${i}`)); i++) names.push(el.textContent);
+  const all = g !== 't' && names.length && REP.roster && REP.roster.members || [];
+  return names.concat(all.filter((n, i) => all.indexOf(n) !== i));
+}
 function writeDraft() {
   if (!draftReady || !REP) return;
   clearTimeout(draftTimer);
   {
-    const d = { savedAt: Date.now(), values: {}, checks: {}, extra: [] };
-    formEl().querySelectorAll('textarea[id],input[type=text][id]:not([id^=za_x]):not([id$=_addname]),input.reason[id],input[type=number][id],input[type=date][id]').forEach(el => { if (el.value) d.values[el.id] = el.value; });
-    formEl().querySelectorAll('input[type=checkbox][id],input[type=radio][id]').forEach(el => { if (el.checked) d.checks[el.id] = true; });
+    const d = { v: 2, savedAt: Date.now(), values: {}, checks: {}, extra: [], people: [], roll: {} };
+    formEl().querySelectorAll('textarea[id],input[type=text][id]:not([id^=za_x]):not([id$=_addname]),input.reason[id],input[type=number][id],input[type=date][id]').forEach(el => { if (el.value && !PERSON_ID.test(el.id)) d.values[el.id] = el.value; });
+    formEl().querySelectorAll('input[type=checkbox][id],input[type=radio][id]').forEach(el => { if (el.checked && !PERSON_ID.test(el.id)) d.checks[el.id] = true; });
+    DRAFT_GROUPS.forEach(g => {
+      const roll = draftRoll(g);
+      if (roll.length) d.roll[g] = roll;
+      roll.forEach((n, i) => {
+        const w = document.getElementById(`${g}_w${i}`);
+        if (!w) return;
+        const c = DRAFT_BOXES.filter(x => { const el = document.getElementById(`${g}_${x}${i}`); return el && el.checked; });
+        if (c.length || w.value) d.people.push({ g, i, n, c, w: w.value });
+      });
+    });
     document.querySelectorAll('#za_extra .xrow').forEach(row => { const ins = row.querySelectorAll('input'); if (ins[0].value || ins[1].value) d.extra.push([ins[0].value, ins[1].value]); });
-    const empty = !Object.keys(d.values).filter(k => k !== 'sunday').length && !Object.keys(d.checks).length && !d.extra.length;
+    const empty = !Object.keys(d.values).filter(k => k !== 'sunday').length && !Object.keys(d.checks).length && !d.extra.length && !d.people.length;
     try { empty ? localStorage.removeItem(DRAFT_KEY) : localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (_) {}
   }
 }
 function clearDraft() { clearTimeout(draftTimer); try { localStorage.removeItem(DRAFT_KEY); } catch (_) {} }
-function restoreDraft() {
+// 이름으로 되살린다. 명단이 그대로면 그 자리에, 바뀌었으면 저장할 때도 지금도 한 분뿐인 이름만. 되살리지 못한 이름과 되살린 수를 돌려준다.
+// samePage = 이 화면에서 방금 저장하고 맨 아래에 새 이름만 더한 경우(자리가 그대로다).
+function restorePeople(d, samePage) {
+  const lost = { gone: [], twice: [], back: 0 }, count = (list, n) => list.filter(x => x === n).length;
+  (Array.isArray(d.people) ? d.people : []).forEach(x => {
+    if (!x || !DRAFT_GROUPS.includes(x.g)) return;
+    const now = draftRoll(x.g), then = d.roll && Array.isArray(d.roll[x.g]) ? d.roll[x.g] : [];
+    let i = x.i;
+    if (!samePage && JSON.stringify(now) !== JSON.stringify(then)) {
+      const list = !count(now, x.n) ? lost.gone : count(now, x.n) > 1 || count(then, x.n) !== 1 ? lost.twice : null;
+      if (list) { if (!list.includes(x.n)) list.push(x.n); return; }
+      i = now.indexOf(x.n);
+    }
+    const w = document.getElementById(`${x.g}_w${i}`);
+    if (!w) return;
+    lost.back++;
+    if (x.w) w.value = x.w;
+    (x.c || []).forEach(c => { const el = document.getElementById(`${x.g}_${c}${i}`); if (el && !el.checked) { el.checked = true; el.dispatchEvent(new Event('change')); } });
+  });
+  return lost;
+}
+// 되살린 것이 있으면 true. 맨 위 안내 한 줄도 여기서 정한다.
+function restoreDraft(samePage) {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_) { d = null; }
   if (!d || !d.savedAt || Date.now() - d.savedAt > 8 * 864e5) { clearDraft(); return false; }
-  if (document.getElementById('y_card') && !REP.youth) {
-    Object.keys(d.checks || {}).filter(id => /^z_p\d+$/.test(id)).forEach(id => { d.checks[id.replace('z_p', 'y_m')] = true; });
-    Object.keys(d.values || {}).filter(id => /^z_w\d+$/.test(id)).forEach(id => { d.values[id.replace('z_w', 'y_w')] = d.values[id]; });
-  }
-  Object.keys(d.values || {}).forEach(id => { const el = document.getElementById(id); if (el && el.type !== 'file') el.value = d.values[id]; });
-  Object.keys(d.checks || {}).forEach(id => { const el = document.getElementById(id); if (el && !el.checked) { el.checked = true; el.dispatchEvent(new Event('change')); } });
+  const general = o => Object.keys(o || {}).filter(id => !PERSON_ID.test(id));
+  // 예전 저장(칸 번호로 남긴 것)은 누구의 체크인지 알 수 없다 — 글만 되살리고 체크·이유는 붙이지 않는다.
+  const old = d.v !== 2 && Object.keys(d.values || {}).concat(Object.keys(d.checks || {})).some(id => PERSON_ID.test(id));
+  general(d.values).forEach(id => { const el = document.getElementById(id); if (el && el.type !== 'file') el.value = d.values[id]; });
+  general(d.checks).forEach(id => { const el = document.getElementById(id); if (el && !el.checked) { el.checked = true; el.dispatchEvent(new Event('change')); } });
+  const lost = restorePeople(d, samePage);
   if (addExtraRow && (d.extra || []).length) {
     const blanks = Array.from(document.querySelectorAll('#za_extra .xrow')).filter(r => !r.querySelector('input').value);
     blanks.forEach(r => r.remove());
     d.extra.forEach(([nm, rs]) => addExtraRow(nm, rs));
   }
+  if (samePage) return true;
+  const back = general(d.values).some(id => id !== 'sunday') || general(d.checks).length || (d.extra || []).length || lost.back;
+  const say = [];
+  if (back) say.push('쓰시던 내용을 다시 불러왔습니다.');
+  if (old) say.push('출석 체크와 이유는 불러오지 않았습니다. 다시 골라 주세요.');
+  if (lost.gone.length) say.push(`이 화면 명단에 없어 불러오지 않은 분: ${lost.gone.join(', ')}.`);
+  if (lost.twice.length) say.push(`같은 이름이 둘이라 불러오지 않은 분: ${lost.twice.join(', ')}. 다시 골라 주세요.`);
+  document.getElementById('draft-text').textContent = '📝 ' + say.join(' ');
   return true;
 }
 
@@ -1087,7 +1138,7 @@ if (!REP) {
   app.innerHTML = head + `
     <section id="p-report" role="tabpanel" aria-labelledby="tab-report">
       <div class="lastsign" id="lastsign" aria-live="polite"></div>
-      <div class="draft" id="draft" role="status"><span>📝 쓰시던 내용을 다시 불러왔습니다.</span><br><button type="button" class="ghost" id="draft-clear">지우고 새로 쓰기</button></div>
+      <div class="draft" id="draft" role="status"><span id="draft-text">📝 쓰시던 내용을 다시 불러왔습니다.</span><br><button type="button" class="ghost" id="draft-clear">지우고 새로 쓰기</button></div>
       <div class="card"><label class="t" for="sunday">${icon('📅')}보고하는 주일</label><input type="date" id="sunday" value="${lastSunday()}"></div>
       <div class="prefill" id="prefill" role="status"></div>
       ${isDept ? deptBody : youth ? youthBody : zoneBody}
@@ -1153,7 +1204,7 @@ if (!REP) {
           NAMES[id].push(name);
           if (id === 'y') { document.getElementById('y_card').outerHTML = youthBlock(NAMES.y, adult); wireYouth(NAMES.y, adult); }   // v15
           else { document.getElementById(id + '_card').outerHTML = attendBlock(id, TITLE[id], NAMES[id], HINT_NONE[id] || ''); wireAttend(id, NAMES[id]); }
-          restoreDraft();
+          restoreDraft(true); writeDraft();   // v24: 새 이름까지 든 명단으로 다시 남긴다
           document.querySelector(`[data-addm-open="${id}"]`).insertAdjacentHTML('beforebegin', `<p class="addmsg" role="status">✔ ${esc(r)} 위 명단 맨 아래에서 출석·결석을 골라 주세요.</p>`);
           const n = NAMES[id].length - 1, last = document.getElementById(`${id}_r${n}`);
           if (last) { last.scrollIntoView({ block: 'center' }); document.getElementById(id === 'y' ? `y_m${n}` : `${id}_p${n}`).focus({ preventScroll: true }); }
